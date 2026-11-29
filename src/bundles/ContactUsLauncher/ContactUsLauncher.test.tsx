@@ -1210,7 +1210,7 @@ describe("text edited in learn-ai's admin", () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  test("copy that lands while the card is open waits for the next open", async () => {
+  const holdCopy = (copy: Record<string, string>) => {
     let release = () => {}
     const held = new Promise<void>((resolve) => {
       release = resolve
@@ -1218,21 +1218,44 @@ describe("text edited in learn-ai's admin", () => {
     server.use(
       http.get(COPY_API, async () => {
         await held
-        return HttpResponse.json({ greeting: "From the admin." })
+        return HttpResponse.json(copy)
       }),
+      http.post(SUPPORT_API, () => HttpResponse.text(REPLY)),
     )
+    return () => act(async () => release())
+  }
+
+  test("copy that lands while the card is open applies at once", async () => {
+    const release = holdCopy({
+      greeting: "From the admin.",
+      placeholder: "Tell us what happened",
+      badge: "SUPPORT",
+    })
     renderWithCopy()
 
     const card = await openWith("Contact us")
-    await act(async () => release())
+    await release()
+
+    await waitFor(() =>
+      expect(transcript(card)).toHaveTextContent("From the admin."),
+    )
+    expect(
+      within(card).getByRole("textbox", { name: "Tell us what happened" }),
+    ).toBeInTheDocument()
+    expect(within(card).getByText("SUPPORT")).toBeInTheDocument()
+  })
+
+  test("the greeting stays once the learner has sent", async () => {
+    const release = holdCopy({ greeting: "From the admin." })
+    renderWithCopy()
+
+    const card = await openWith("Contact us")
+    await sendMessage("my video will not play")
+    await waitFor(() => expect(card).toHaveTextContent(REPLY))
+    await release()
 
     expect(transcript(card)).toHaveTextContent(/Tell us what's on your mind/)
-
-    await closeCard()
-    const reopened = await openWith("Contact us")
-    await waitFor(() =>
-      expect(transcript(reopened)).toHaveTextContent("From the admin."),
-    )
+    expect(transcript(card)).not.toHaveTextContent("From the admin.")
   })
 
   const reachTheReviewWith = async (
@@ -1466,26 +1489,16 @@ describe("text edited in learn-ai's admin", () => {
     },
   )
 
-  test("chip labels that land while the card is open wait for the next open", async () => {
-    let release = () => {}
-    const held = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    server.use(
-      http.get(COPY_API, async () => {
-        await held
-        return HttpResponse.json({ escalate_label: "Talk to a person" })
-      }),
-      http.post(SUPPORT_API, () => HttpResponse.text(REPLY)),
-    )
+  test("chip labels that land while the card is open apply at once", async () => {
+    const release = holdCopy({ escalate_label: "Talk to a person" })
     renderWithCopy()
 
     await openWith("Contact us")
-    await act(async () => release())
+    await release()
     await sendMessage("my video will not play")
 
     expect(
-      await screen.findByRole("button", { name: "Contact the support team" }),
+      await screen.findByRole("button", { name: "Talk to a person" }),
     ).toBeInTheDocument()
   })
 

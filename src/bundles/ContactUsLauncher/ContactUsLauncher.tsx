@@ -273,15 +273,6 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   )
   const launcherLabel = label ?? copy.launcher_label ?? "Contact us"
   const [open, setOpen] = useState(false)
-  // Follows the fetched copy while the card is closed, so a response that lands
-  // before the click is used. Held while open, so copy that lands mid-conversation
-  // can't swap the greeting under the learner or have a screen reader announce it twice.
-  const [cardCopy, setCardCopy] = useState<WidgetCopy>({})
-  useEffect(() => {
-    if (!open) {
-      setCardCopy(copy)
-    }
-  }, [open, copy])
   const [openedViaKeyboard, setOpenedViaKeyboard] = useState(false)
   const onClose = useCallback(() => setOpen(false), [])
 
@@ -386,22 +377,24 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   )
 
   // The entry screen has room for a heading and nothing else, so the greeting
-  // is a message in the thread instead. It is a default, so a host that sets
+  // is a message in the thread instead. useChat shows a changed initialMessages
+  // only until the first send, so a greeting that arrives late shows up before
+  // the learner writes and never rewrites a conversation. It is a default, so a host that sets
   // its own (a translated greeting) still wins.
   const cardSettings = React.useMemo(
     () => ({
-      badge: cardCopy.badge ?? CARD_BADGE,
+      badge: copy.badge ?? CARD_BADGE,
       ...settings,
       title: CARD_TITLE,
       chat: {
-        initialMessages: cardCopy.greeting
-          ? [{ role: "assistant" as const, content: cardCopy.greeting }]
+        initialMessages: copy.greeting
+          ? [{ role: "assistant" as const, content: copy.greeting }]
           : GREETING,
-        placeholder: cardCopy.placeholder ?? INPUT_PLACEHOLDER,
+        placeholder: copy.placeholder ?? INPUT_PLACEHOLDER,
         ...settings.chat,
       },
     }),
-    [settings, cardCopy],
+    [settings, copy],
   )
 
   const hasDraft = useCallback(() => {
@@ -558,7 +551,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
             settings={cardSettings}
             transformBody={transformBody}
             escalation={{
-              label: escalateLabel ?? cardCopy.escalate_label ?? ESCALATE_LABEL,
+              label: escalateLabel ?? copy.escalate_label ?? ESCALATE_LABEL,
             }}
             onEscalate={() => {
               escalating.current = true
@@ -567,13 +560,13 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
               message.data?.awaiting_send
                 ? [
                     {
-                      label: cardCopy.send_label ?? SEND_LABEL,
+                      label: copy.send_label ?? SEND_LABEL,
                       onPress: () => {
                         confirming.current = true
                       },
                     },
                     {
-                      label: cardCopy.cancel_label ?? CANCEL_LABEL,
+                      label: copy.cancel_label ?? CANCEL_LABEL,
                       onPress: () => {
                         cancelling.current = true
                       },
