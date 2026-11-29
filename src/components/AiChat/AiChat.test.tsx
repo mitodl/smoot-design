@@ -540,6 +540,18 @@ describe("AiChat", () => {
     expectPinnedAboveInput(escalate)
   })
 
+  test("a chip keeps focus when its label changes", () => {
+    // Text set in learn-ai's admin can land while the learner is on the chip.
+    const { rerender } = setup({ escalation: { label: "Contact us" } })
+    screen.getByRole("button", { name: "Contact us" }).focus()
+
+    rerender({ escalation: { label: "Talk to a person" } })
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Talk to a person" }),
+    )
+  })
+
   test("offers no escalation when there is nothing to anchor it under", () => {
     // No greeting and no reply yet: the offer renders under a message, so an
     // empty transcript has nowhere to put it.

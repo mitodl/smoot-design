@@ -545,9 +545,11 @@ const AiChatDisplay: FC<AiChatDisplayProps> = ({
   ) =>
     row.length > 0 ? (
       <Row>
-        {row.map((action) => (
+        {row.map((action, index) => (
           <EscalateChip
-            key={action.label}
+            // By position, not label: a relabel must not remount the chip and
+            // drop keyboard focus. Each row's order is fixed.
+            key={index}
             type="button"
             onClick={() => {
               // The chip unmounts on press; keep focus off <body>.
