@@ -88,6 +88,9 @@ const NUMBERED_LIST_START = /^\d+[.)]/
 // The greeting renders as Markdown on every learner's page, so an image in it
 // would load from any host for every learner. Same rule as learn-ai's admin.
 const MARKDOWN_IMAGE = /!\[/
+// learn-ai puts the Send and Cancel labels in its replies, which render as
+// Markdown and turn these into links. Same rule as learn-ai's admin.
+const AUTOLINK = /:\/\/|www\./i
 
 /**
  * The admin checks these too, but a row written another way skips that check.
@@ -101,7 +104,8 @@ const withUsableCopy = (copy: WidgetCopy, composerSend: string): WidgetCopy => {
       // The composer's submit button already has this name, translated or not.
       (sameText(label, composerSend) ||
         !PLAIN_LABEL.test(label) ||
-        NUMBERED_LIST_START.test(label))
+        NUMBERED_LIST_START.test(label) ||
+        AUTOLINK.test(label))
     ) {
       delete usable[key]
     }
@@ -304,6 +308,15 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   // Same, for Send: a stored press would approve every later turn.
   const confirming = useRef(false)
   const cancelling = useRef(false)
+  // Refs so transformBody, kept stable, reads the labels on screen at send.
+  const shownLabels = useRef({ send: SEND_LABEL, cancel: CANCEL_LABEL })
+  shownLabels.current = {
+    send: copy.send_label ?? SEND_LABEL,
+    cancel: copy.cancel_label ?? CANCEL_LABEL,
+  }
+  // The labels the last request carried. learn-ai's review footer names these,
+  // so the review's chips show them even if newer copy has landed since.
+  const sentLabels = useRef<{ send: string; cancel: string }>(undefined)
 
   /**
    * learn-ai's ChatRequestSerializer takes a single `message`, so the Vercel
@@ -345,6 +358,8 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       // Safe to repeat on a retry: nothing files on a thread's first turn.
       const clearHistory = !historyCleared.current || Boolean(lastData?.filed)
       historyCleared.current = true
+      const labels = shownLabels.current
+      sentLabels.current = labels
       const escalate = escalating.current
       escalating.current = false
       const confirm = confirming.current
@@ -367,6 +382,9 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
         page_url: hostPageUrl ?? window.location.href,
         message,
         clear_history: clearHistory,
+        // learn-ai names these in the replies that mention the buttons.
+        send_label: labels.send,
+        cancel_label: labels.cancel,
         // Omitted when false so ordinary turns are unchanged on the wire.
         ...(escalate && { escalate: true }),
         ...(confirm && { confirm: true }),
@@ -560,13 +578,13 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
               message.data?.awaiting_send
                 ? [
                     {
-                      label: copy.send_label ?? SEND_LABEL,
+                      label: (sentLabels.current ?? shownLabels.current).send,
                       onPress: () => {
                         confirming.current = true
                       },
                     },
                     {
-                      label: copy.cancel_label ?? CANCEL_LABEL,
+                      label: (sentLabels.current ?? shownLabels.current).cancel,
                       onPress: () => {
                         cancelling.current = true
                       },

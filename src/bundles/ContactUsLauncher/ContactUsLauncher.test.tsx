@@ -490,6 +490,8 @@ test("defaults the page URL to the current page when the host sends none", async
         page_url: window.location.href,
         message: "my video will not play",
         clear_history: true,
+        send_label: "Send request",
+        cancel_label: "Cancel",
       }),
     }),
   )
@@ -515,6 +517,8 @@ test("reads the page URL at send time, not at mount", async () => {
         page_url: window.location.href,
         message: "my video will not play",
         clear_history: true,
+        send_label: "Send request",
+        cancel_label: "Cancel",
       }),
     }),
   )
@@ -712,6 +716,8 @@ test("posts the learn-ai request shape, not the raw messages array", async () =>
         page_url: PAGE_URL,
         message: "my video will not play",
         clear_history: true,
+        send_label: "Send request",
+        cancel_label: "Cancel",
       }),
     }),
   )
@@ -737,6 +743,8 @@ test("only the first message of a session clears history", async () => {
         page_url: PAGE_URL,
         message: "it buffers forever",
         clear_history: false,
+        send_label: "Send request",
+        cancel_label: "Cancel",
       }),
     }),
   )
@@ -765,6 +773,8 @@ test("a reopened card starts a fresh thread", async () => {
         page_url: PAGE_URL,
         message: "my certificate has not arrived",
         clear_history: true,
+        send_label: "Send request",
+        cancel_label: "Cancel",
       }),
     }),
   )
@@ -789,6 +799,8 @@ test("a press on the escalation offer marks that turn and sends its own words", 
         page_url: PAGE_URL,
         message: "Contact the support team",
         clear_history: false,
+        send_label: "Send request",
+        cancel_label: "Cancel",
         escalate: true,
       }),
     }),
@@ -816,6 +828,8 @@ test("the turn after a press is an ordinary one", async () => {
         page_url: PAGE_URL,
         message: "me@example.com",
         clear_history: false,
+        send_label: "Send request",
+        cancel_label: "Cancel",
       }),
     }),
   )
@@ -841,6 +855,8 @@ test("a press straight from the greeting starts the thread as an escalation", as
         page_url: PAGE_URL,
         message: "Contact the support team",
         clear_history: true,
+        send_label: "Send request",
+        cancel_label: "Cancel",
         escalate: true,
       }),
     }),
@@ -903,6 +919,8 @@ test("a retry after a failed send continues the same thread", async () => {
         page_url: PAGE_URL,
         message: "my video will not play",
         clear_history: false,
+        send_label: "Send request",
+        cancel_label: "Cancel",
       }),
     }),
   )
@@ -944,6 +962,8 @@ test("a Send request press sends confirm on that request only", async () => {
         page_url: PAGE_URL,
         message: "Send request",
         clear_history: false,
+        send_label: "Send request",
+        cancel_label: "Cancel",
         confirm: true,
       }),
     }),
@@ -959,6 +979,8 @@ test("a Send request press sends confirm on that request only", async () => {
         page_url: PAGE_URL,
         message: "it also happens on week 4",
         clear_history: false,
+        send_label: "Send request",
+        cancel_label: "Cancel",
       }),
     }),
   )
@@ -978,6 +1000,8 @@ test("a Cancel press sends cancel and the word learn-ai cancels on, without conf
         page_url: PAGE_URL,
         message: "Cancel",
         clear_history: false,
+        send_label: "Send request",
+        cancel_label: "Cancel",
         cancel: true,
       }),
     }),
@@ -1270,7 +1294,7 @@ describe("text edited in learn-ai's admin", () => {
     await user.click(screen.getByRole("button", { name: sendName }))
   }
 
-  test("a renamed Send chip still sends the words learn-ai files on", async () => {
+  test("a renamed Send chip sends its label and the words learn-ai files on", async () => {
     serveCopy(
       { launcher_label: "Need help?", send_label: "Go ahead" },
       AWAITING_SEND,
@@ -1288,13 +1312,15 @@ describe("text edited in learn-ai's admin", () => {
           page_url: PAGE_URL,
           message: "Send request",
           clear_history: false,
+          send_label: "Go ahead",
+          cancel_label: "Cancel",
           confirm: true,
         }),
       }),
     )
   })
 
-  test("a renamed Cancel chip still sends cancel and the word learn-ai cancels on", async () => {
+  test("a renamed Cancel chip sends its label, cancel and the word learn-ai cancels on", async () => {
     serveCopy(
       { launcher_label: "Need help?", cancel_label: "Never mind" },
       AWAITING_SEND,
@@ -1312,6 +1338,8 @@ describe("text edited in learn-ai's admin", () => {
           page_url: PAGE_URL,
           message: "Cancel",
           clear_history: false,
+          send_label: "Send request",
+          cancel_label: "Never mind",
           cancel: true,
         }),
       }),
@@ -1335,9 +1363,59 @@ describe("text edited in learn-ai's admin", () => {
           page_url: PAGE_URL,
           message: "it also happens on week 4",
           clear_history: false,
+          send_label: "Send request",
+          cancel_label: "Never mind",
         }),
       }),
     )
+  })
+
+  test("review chips keep the labels the bot was sent", async () => {
+    // The bot's footer names the labels sent with the turn that drew it.
+    const release = holdCopy({ send_label: "Go ahead" })
+    server.use(http.post(SUPPORT_API, () => HttpResponse.text(AWAITING_SEND)))
+    const mockFetch = jest.spyOn(window, "fetch")
+    renderWithCopy()
+
+    await reachTheReviewWith("Contact us")
+    await screen.findByRole("button", { name: "Send request" })
+    await release()
+
+    expect(
+      screen.getByRole("button", { name: "Send request" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Go ahead" }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Send request" }))
+    expect(mockFetch).toHaveBeenLastCalledWith(
+      SUPPORT_API,
+      expect.objectContaining({
+        body: JSON.stringify({
+          page_url: PAGE_URL,
+          message: "Send request",
+          clear_history: false,
+          send_label: "Go ahead",
+          cancel_label: "Cancel",
+          confirm: true,
+        }),
+      }),
+    )
+  })
+
+  test("a chip label that is a web address is ignored", async () => {
+    serveCopy(
+      { launcher_label: "Need help?", send_label: "https://e.co" },
+      AWAITING_SEND,
+    )
+    renderWithCopy()
+
+    await reachTheReviewWith("Need help?")
+
+    expect(
+      await screen.findByRole("button", { name: "Send request" }),
+    ).toBeInTheDocument()
   })
 
   test("a renamed escalation chip still sends the words learn-ai has always had", async () => {
@@ -1365,6 +1443,8 @@ describe("text edited in learn-ai's admin", () => {
           page_url: PAGE_URL,
           message: "Contact the support team",
           clear_history: false,
+          send_label: "Send request",
+          cancel_label: "Cancel",
           escalate: true,
         }),
       }),
