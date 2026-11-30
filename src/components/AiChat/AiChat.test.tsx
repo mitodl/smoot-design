@@ -715,6 +715,25 @@ describe("AiChat", () => {
     )
   })
 
+  test("a focused action keeps focus when the actions are reordered", async () => {
+    server.use(http.post(API_URL, () => HttpResponse.text(AWAITING_SEND)))
+    const actions =
+      (labels: string[]): AiChatProps["messageActions"] =>
+      (message) =>
+        message.data?.awaiting_send
+          ? labels.map((label) => ({ id: label, label }))
+          : []
+    const { rerender } = setup({ messageActions: actions(["Send", "Stop"]) })
+
+    await user.click(getConversationStarters()[0])
+    ;(await screen.findByRole("button", { name: "Stop" })).focus()
+    rerender({ messageActions: actions(["Stop", "Send"]) })
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Stop" }),
+    )
+  })
+
   test("shows message actions on one row in place of the escalation chip", async () => {
     server.use(http.post(API_URL, () => HttpResponse.text(AWAITING_SEND)))
     setup({
