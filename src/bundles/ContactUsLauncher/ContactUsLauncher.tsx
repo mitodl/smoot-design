@@ -8,6 +8,7 @@ import { ActionButton } from "../../components/Button/ActionButton"
 import { Button } from "../../components/Button/Button"
 import { AiDrawer } from "../AiDrawer/AiDrawer"
 import type { AiDrawerSettings } from "../AiDrawer/AiDrawer"
+import { TrackingEventType } from "../AiDrawer/trackingEvents"
 import type { AiChatMessage } from "../../components/AiChat/types"
 import { extractCommentsData } from "../../components/AiChat/utils"
 import {
@@ -314,9 +315,14 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     send: copy.send_label ?? SEND_LABEL,
     cancel: copy.cancel_label ?? CANCEL_LABEL,
   }
-  // The labels the last request carried. learn-ai's review footer names these,
-  // so the review's chips show them even if newer copy has landed since.
-  const sentLabels = useRef<{ send: string; cancel: string }>(undefined)
+  // The labels carried by the last request that got a reply. learn-ai's
+  // review footer names these, so the review's chips show them even if newer
+  // copy has landed since, or a later send failed.
+  const pendingLabels = useRef({ send: SEND_LABEL, cancel: CANCEL_LABEL })
+  const [sentLabels, setSentLabels] = useState<{
+    send: string
+    cancel: string
+  }>()
 
   /**
    * learn-ai's ChatRequestSerializer takes a single `message`, so the Vercel
@@ -359,7 +365,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       const clearHistory = !historyCleared.current || Boolean(lastData?.filed)
       historyCleared.current = true
       const labels = shownLabels.current
-      sentLabels.current = labels
+      pendingLabels.current = labels
       const escalate = escalating.current
       escalating.current = false
       const confirm = confirming.current
@@ -574,17 +580,24 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
             onEscalate={() => {
               escalating.current = true
             }}
+            onTrackingEvent={(event) => {
+              if (event.type === TrackingEventType.Response) {
+                setSentLabels(pendingLabels.current)
+              }
+            }}
             messageActions={(message) =>
               message.data?.awaiting_send
                 ? [
                     {
-                      label: (sentLabels.current ?? shownLabels.current).send,
+                      id: "send",
+                      label: (sentLabels ?? shownLabels.current).send,
                       onPress: () => {
                         confirming.current = true
                       },
                     },
                     {
-                      label: (sentLabels.current ?? shownLabels.current).cancel,
+                      id: "cancel",
+                      label: (sentLabels ?? shownLabels.current).cancel,
                       onPress: () => {
                         cancelling.current = true
                       },

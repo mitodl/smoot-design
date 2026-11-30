@@ -1404,6 +1404,31 @@ describe("text edited in learn-ai's admin", () => {
     )
   })
 
+  test("review chips keep their labels when the next send fails", async () => {
+    // The review's footer still names the labels its own turn carried.
+    const release = holdCopy({ send_label: "Go ahead" })
+    server.use(http.post(SUPPORT_API, () => HttpResponse.text(AWAITING_SEND)))
+    renderWithCopy()
+
+    await reachTheReviewWith("Contact us")
+    await screen.findByRole("button", { name: "Send request" })
+    await release()
+    server.use(
+      http.post(SUPPORT_API, () => new HttpResponse(null, { status: 500 })),
+    )
+    await sendMessage("it also happens on week 4")
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Send" })).toBeEnabled(),
+    )
+    expect(
+      screen.getByRole("button", { name: "Send request" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Go ahead" }),
+    ).not.toBeInTheDocument()
+  })
+
   test("a chip label that is a web address is ignored", async () => {
     serveCopy(
       { launcher_label: "Need help?", send_label: "https://e.co" },

@@ -17,7 +17,11 @@ const CANCELLED =
   "No problem - I haven't sent anything, and I've put aside what you'd written " +
   "so far. Tell me about it again whenever you're ready and we'll start fresh."
 
-const review = (description: string, email: string) =>
+const review = (
+  description: string,
+  email: string,
+  labels = { send: "Send request", cancel: "Cancel" },
+) =>
   [
     "> Here's what I'll send:",
     ">",
@@ -28,7 +32,7 @@ const review = (description: string, email: string) =>
     `> **Reply to:** ${email}`,
     "",
     "Is anything missing? You can add it below before sending. When it looks " +
-      "right, press Send request, or press Cancel to drop it.",
+      `right, press ${labels.send}, or press ${labels.cancel} to drop it.`,
   ].join("\n")
 
 type Intake = {
@@ -59,7 +63,8 @@ const ANSWER =
  * message blanked, as learn-ai does. Intake asks for an address, shows the
  * ticket for review, then files it on the turn after. The review step is in
  * learn-ai's code rather than its model, so a mock that files the moment an
- * address arrives would demo a flow the backend no longer has.
+ * address arrives would demo a flow the backend no longer has. Like learn-ai,
+ * it reads the `cancel` flag and names the labels the widget sends.
  */
 const supportHandler = (startEscalated: boolean) =>
   http.post(SUPPORT_API, async ({ request }) => {
@@ -68,11 +73,17 @@ const supportHandler = (startEscalated: boolean) =>
       clear_history: clearHistory,
       escalate,
       confirm,
+      cancel,
+      send_label: sendLabel,
+      cancel_label: cancelLabel,
     } = (await request.json()) as {
       message: string
       clear_history: boolean
       escalate?: boolean
       confirm?: boolean
+      cancel?: boolean
+      send_label?: string
+      cancel_label?: string
     }
     // Each card session starts a new thread, so the mock forgets with it.
     if (clearHistory) {
@@ -89,7 +100,7 @@ const supportHandler = (startEscalated: boolean) =>
       return HttpResponse.text(ANSWER)
     }
 
-    if (intake.awaitingSend && message.trim().toLowerCase() === "cancel") {
+    if (intake.awaitingSend && (cancel || /^cancel$/i.test(message.trim()))) {
       intake = freshIntake(startEscalated)
       return HttpResponse.text(CANCELLED)
     }
@@ -117,7 +128,10 @@ const supportHandler = (startEscalated: boolean) =>
     intake.awaitingSend = true
     // learn-ai's flag for the Send request and Cancel buttons.
     return HttpResponse.text(
-      `${review(intake.description.join("\n\n"), intake.email)}\n\n<!-- {"awaiting_send": true} -->`,
+      `${review(intake.description.join("\n\n"), intake.email, {
+        send: sendLabel || "Send request",
+        cancel: cancelLabel || "Cancel",
+      })}\n\n<!-- {"awaiting_send": true} -->`,
     )
   })
 
