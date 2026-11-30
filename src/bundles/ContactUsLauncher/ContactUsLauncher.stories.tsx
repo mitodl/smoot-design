@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from "@storybook/nextjs"
 import { http, HttpResponse, delay } from "msw"
 import { ContactUsLauncher } from "./ContactUsLauncher"
 
-const SUPPORT_API = "http://localhost:4567/support"
+// A learn-ai support agent URL, so the launcher also fetches the admin text.
+const SUPPORT_API = "http://localhost:4567/http/support_agent/"
+const COPY_API = "http://localhost:4567/api/v0/support_widget_text/"
 const PAGE_URL = "https://learn.mit.edu/courses/18.01/week-3"
 
 const ASK_FOR_EMAIL =
@@ -135,11 +137,15 @@ const supportHandler = (startEscalated: boolean) =>
     )
   })
 
+/** learn-ai's admin text; `{}` means every field is blank, so the built-in text shows. */
+const copyHandler = (copy: Record<string, string> = {}) =>
+  http.get(COPY_API, () => HttpResponse.json(copy))
+
 const meta: Meta<typeof ContactUsLauncher> = {
   title: "smoot-design/AI/ContactUsLauncher",
   component: ContactUsLauncher,
   parameters: {
-    msw: { handlers: [supportHandler(true)] },
+    msw: { handlers: [supportHandler(true), copyHandler()] },
   },
   args: {
     settings: {
@@ -199,7 +205,7 @@ export const ShowLabel: Story = {
 export const AnswersFirst: Story = {
   name: "Answers first",
   parameters: {
-    msw: { handlers: [supportHandler(false)] },
+    msw: { handlers: [supportHandler(false), copyHandler()] },
   },
 }
 
@@ -213,6 +219,32 @@ export const RequestFails: Story = {
     msw: {
       handlers: [
         http.post(SUPPORT_API, () => new HttpResponse(null, { status: 500 })),
+        copyHandler(),
+      ],
+    },
+  },
+}
+
+/**
+ * Text set in learn-ai's admin: the launcher's name, badge, greeting,
+ * placeholder and every chip come from it. The review's footer names the
+ * renamed Send and Cancel, because the widget sends the labels it shows.
+ */
+export const AdminText: Story = {
+  name: "Text from the admin",
+  parameters: {
+    msw: {
+      handlers: [
+        supportHandler(true),
+        copyHandler({
+          launcher_label: "Need help?",
+          badge: "SUPPORT",
+          greeting: "Hi! Tell us what went wrong and we'll pass it on.",
+          placeholder: "Tell us what happened",
+          escalate_label: "Talk to a person",
+          send_label: "Submit it",
+          cancel_label: "Not now",
+        }),
       ],
     },
   },
