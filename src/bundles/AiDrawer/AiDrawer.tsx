@@ -440,7 +440,8 @@ const ChatComponent = ({
         onError: (error) =>
           onTrackingEvent?.({
             type: TrackingEventType.Error,
-            data: { value: error.message },
+            // On HTTP errors ai-sdk puts the whole response body in message.
+            data: { value: error.message.slice(0, 200) },
           }),
       }}
       hasTabs={hasTabs}
