@@ -1086,6 +1086,35 @@ test("closing the card forgets the reply-to address", async () => {
   expect(last).not.toHaveProperty("user_email")
 })
 
+test("a transcript restored by chatId does not bring back the last visit's reply-to", async () => {
+  const mockFetch = jest.spyOn(window, "fetch")
+  renderLauncher({
+    settings: { chat: { ...SETTINGS.chat, chatId: "restored" } },
+  })
+
+  await reachTheReview()
+  server.use(http.post(TEST_API, () => HttpResponse.text(FILED_WITH_EMAIL)))
+  await sendMessage("send")
+  await screen.findAllByText(/Your reference number is 912/)
+  await closeCard()
+  await openCard()
+  expect(screen.getAllByText(/Your reference number is 912/)).not.toHaveLength(
+    0,
+  )
+  server.use(http.post(TEST_API, () => HttpResponse.text(NEW_THREAD_REPLY)))
+  await sendMessage("another problem")
+  await screen.findAllByText(REPLY)
+  await sendMessage("it started yesterday")
+
+  const bodies = mockFetch.mock.calls.map(([, init]) =>
+    JSON.parse(String(init?.body)),
+  )
+  expect(bodies.slice(-2).map((body) => body.user_email)).toEqual([
+    undefined,
+    undefined,
+  ])
+})
+
 test("a throttled send after a filed ticket still leaves the next one on a new thread", async () => {
   // learn-ai throttles before it makes a thread, and its throttle text has no
   // metadata, so it must not hide the filed reply before it.
