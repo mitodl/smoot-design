@@ -12,17 +12,22 @@ import { TrackingEventType } from "../AiDrawer/trackingEvents"
 import type { TrackingEvent } from "../AiDrawer/trackingEvents"
 import type { AiChatMessage } from "../../components/AiChat/types"
 import { extractCommentsData } from "../../components/AiChat/utils"
+import {
+  useTranslation,
+  TRANSLATION_KEYS,
+} from "../../contexts/TranslationContext"
 
 type ContactUsLauncherProps = {
   /** Drawer configuration, including the support agent's apiUrl. */
   settings: Omit<AiDrawerSettings, "title">
   /** The launcher button's accessible name, and its visible text when
-   * showLabel is on. */
+   * showLabel is on. Wins over the label set in learn-ai's admin. */
   label?: string
   /** Shows the label as text next to the icon on screens wider than the sm
    * breakpoint. Set false for an icon-only button. */
   showLabel?: boolean
-  /** Text of the button that hands the chat to the support team. */
+  /** Text of the button that hands the chat to the support team. Wins over
+   * the label set in learn-ai's admin. */
   escalateLabel?: string
   className?: string
 }
@@ -45,14 +50,124 @@ const KEEP_INTERACTIVE = "data-contact-us-keep-interactive"
 // "Ask a question" invites one the support bot cannot answer.
 const INPUT_PLACEHOLDER = "Describe what you need"
 
-// learn-ai blanks an escalated turn's message, so this never reaches the ticket.
+// A press always sends this, whatever the chip shows. learn-ai blanks an
+// escalated turn's message, so it never reaches the ticket.
 const ESCALATE_LABEL = "Contact the support team"
 
-// Not "Send": the composer's submit button already has that name. learn-ai
-// files on the confirm flag and blanks this label, so the wording is free.
+// Not "Send": the composer's submit button already has that name. A press
+// sends these words whatever the chip shows: learn-ai checks a Send press for a
+// cancellation before it reads the confirm flag.
 const SEND_LABEL = "Send request"
-// One word learn-ai already reads as a cancellation, so no flag is needed.
+// Sent with the cancel flag. learn-ai before the flag existed cancels on this
+// word instead.
 const CANCEL_LABEL = "Cancel"
+
+const COPY_KEYS = [
+  "launcher_label",
+  "escalate_label",
+  "send_label",
+  "cancel_label",
+  "placeholder",
+  "badge",
+  "greeting",
+] as const
+
+type WidgetCopy = Partial<Record<(typeof COPY_KEYS)[number], string>>
+
+const SUPPORT_AGENT_PATH = /\/http\/support_agent\/$/
+
+// Accessible names collapse runs of whitespace, so "Send  request" and "Send
+// request" are the same button to a screen reader.
+const normalizeLabel = (text: string) =>
+  text.trim().replace(/\s+/g, " ").toLowerCase()
+const sameText = (a: string, b: string) =>
+  normalizeLabel(a) === normalizeLabel(b)
+
+// A pressed chip's label becomes the learner's own message, which renders as
+// Markdown, so only letters, numbers and plain punctuation are let through.
+const PLAIN_LABEL = /^[\p{L}\p{N}][\p{L}\p{N} .,!?'’"()\-:;&/]*$/u
+const NUMBERED_LIST_START = /^\d+[.)]/
+// The greeting renders as Markdown on every learner's page, so an image in it
+// would load from any host for every learner. Same rule as learn-ai's admin.
+const MARKDOWN_IMAGE = /!\[/
+// learn-ai puts the Send and Cancel labels in its replies, which render as
+// Markdown and turn these into links. Same rule as learn-ai's admin.
+const AUTOLINK = /:\/\/|www\./i
+
+/**
+ * The admin checks these too, but a row written another way skips that check.
+ */
+const withUsableCopy = (copy: WidgetCopy, composerSend: string): WidgetCopy => {
+  const usable = { ...copy }
+  for (const key of ["escalate_label", "send_label", "cancel_label"] as const) {
+    const label = usable[key]
+    if (
+      label &&
+      // The composer's submit button already has this name, translated or not.
+      (sameText(label, composerSend) ||
+        !PLAIN_LABEL.test(label) ||
+        NUMBERED_LIST_START.test(label) ||
+        AUTOLINK.test(label))
+    ) {
+      delete usable[key]
+    }
+  }
+  if (usable.greeting && MARKDOWN_IMAGE.test(usable.greeting)) {
+    delete usable.greeting
+  }
+  // Chips are keyed by their text, so Send and Cancel can't match.
+  if (
+    sameText(
+      usable.send_label ?? SEND_LABEL,
+      usable.cancel_label ?? CANCEL_LABEL,
+    )
+  ) {
+    delete usable.send_label
+    delete usable.cancel_label
+  }
+  return usable
+}
+
+/**
+ * Text product set in learn-ai's admin, served next to the support agent. Any
+ * failure leaves {} so the built-in text shows: the widget must never be worse
+ * than it is without the admin.
+ */
+const NO_COPY: WidgetCopy = {}
+
+const useWidgetCopy = (apiUrl: string | undefined): WidgetCopy => {
+  // Kept with the URL it came from, so a changed apiUrl never shows the
+  // previous endpoint's text.
+  const [fetched, setFetched] = useState<{ url: string; copy: WidgetCopy }>()
+  useEffect(() => {
+    if (!apiUrl || !SUPPORT_AGENT_PATH.test(apiUrl)) {
+      return
+    }
+    const controller = new AbortController()
+    fetch(apiUrl.replace(SUPPORT_AGENT_PATH, "/api/v0/support_widget_text/"), {
+      credentials: "omit",
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : {}))
+      .then((data: unknown) => {
+        if (controller.signal.aborted || !data || typeof data !== "object") {
+          return
+        }
+        const fields = data as Record<string, unknown>
+        const strings: WidgetCopy = {}
+        COPY_KEYS.forEach((key) => {
+          const value = fields[key]
+          if (typeof value === "string" && value.trim()) {
+            strings[key] = value.trim()
+          }
+        })
+        setFetched({ url: apiUrl, copy: strings })
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [apiUrl])
+  return fetched && fetched.url === apiUrl ? fetched.copy : NO_COPY
+}
 
 const CONFIRM_CLOSE_TEXT = "Your request hasn't been sent yet. Close anyway?"
 
@@ -201,11 +316,19 @@ const CardBody = styled(AiDrawer)({
 
 const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   settings,
-  label = "Help",
+  label,
   showLabel = true,
-  escalateLabel = ESCALATE_LABEL,
+  escalateLabel,
   className,
 }) => {
+  const { t } = useTranslation()
+  const composerSend = t(TRANSLATION_KEYS.aiChat.send)
+  const fetchedCopy = useWidgetCopy(settings.chat?.apiUrl)
+  const copy = React.useMemo(
+    () => withUsableCopy(fetchedCopy, composerSend),
+    [fetchedCopy, composerSend],
+  )
+  const launcherLabel = label ?? copy.launcher_label ?? "Help"
   const [open, setOpen] = useState(false)
   const [openedViaKeyboard, setOpenedViaKeyboard] = useState(false)
   const [confirmingClose, setConfirmingClose] = useState(false)
@@ -246,6 +369,21 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   const escalating = useRef(false)
   // Same, for Send: a stored press would approve every later turn.
   const confirming = useRef(false)
+  const cancelling = useRef(false)
+  // Refs so transformBody, kept stable, reads the labels on screen at send.
+  const shownLabels = useRef({ send: SEND_LABEL, cancel: CANCEL_LABEL })
+  shownLabels.current = {
+    send: copy.send_label ?? SEND_LABEL,
+    cancel: copy.cancel_label ?? CANCEL_LABEL,
+  }
+  // The labels carried by the last request that got a reply. learn-ai's
+  // review footer names these, so the review's chips show them even if newer
+  // copy has landed since, or a later send failed.
+  const pendingLabels = useRef({ send: SEND_LABEL, cancel: CANCEL_LABEL })
+  const [sentLabels, setSentLabels] = useState<{
+    send: string
+    cancel: string
+  }>()
 
   /**
    * learn-ai's ChatRequestSerializer takes a single `message`, so the Vercel
@@ -288,40 +426,62 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       const clearHistory = !historyCleared.current || Boolean(lastData?.filed)
       filed.current = false
       historyCleared.current = true
+      const labels = shownLabels.current
+      pendingLabels.current = labels
       const escalate = escalating.current
       escalating.current = false
       const confirm = confirming.current
       confirming.current = false
+      const cancel = cancelling.current
+      cancelling.current = false
+      // learn-ai decides on these words, so a chip press sends them whatever
+      // label the admin gave the chip.
+      let message = messages[messages.length - 1].content
+      if (confirm) {
+        message = SEND_LABEL
+      } else if (cancel) {
+        message = CANCEL_LABEL
+      } else if (escalate) {
+        message = ESCALATE_LABEL
+      }
       filing.current = confirm
       return {
         // Read at send, not at mount: a host that routes client-side changes the
         // URL under a card that init() only ever renders once.
         page_url: hostPageUrl ?? window.location.href,
-        message: messages[messages.length - 1].content,
+        message,
         clear_history: clearHistory,
+        // learn-ai names these in the replies that mention the buttons.
+        send_label: labels.send,
+        cancel_label: labels.cancel,
         // Omitted when false so ordinary turns are unchanged on the wire.
         ...(escalate && { escalate: true }),
         ...(confirm && { confirm: true }),
+        ...(cancel && { cancel: true }),
       }
     },
     [hostPageUrl],
   )
 
   // The entry screen has room for a heading and nothing else, so the greeting
-  // is a message in the thread instead. It is a default, so a host that sets
+  // is a message in the thread instead. useChat shows a changed initialMessages
+  // only until the first send, so a greeting that arrives late shows up before
+  // the learner writes and never rewrites a conversation. It is a default, so a host that sets
   // its own (a translated greeting) still wins.
   const cardSettings = React.useMemo(
     () => ({
-      badge: CARD_BADGE,
+      badge: copy.badge ?? CARD_BADGE,
       ...settings,
       title: CARD_TITLE,
       chat: {
-        initialMessages: GREETING,
-        placeholder: INPUT_PLACEHOLDER,
+        initialMessages: copy.greeting
+          ? [{ role: "assistant" as const, content: copy.greeting }]
+          : GREETING,
+        placeholder: copy.placeholder ?? INPUT_PLACEHOLDER,
         ...settings.chat,
       },
     }),
-    [settings],
+    [settings, copy],
   )
 
   const hasDraft = useCallback(() => {
@@ -358,6 +518,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       }
       if (event.type === TrackingEventType.Response) {
         filing.current = false
+        setSentLabels(pendingLabels.current)
         filed.current = Boolean(
           extractCommentsData(String(event.data?.value ?? ""))?.filed,
         )
@@ -539,11 +700,11 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
           edge="circular"
           size="large"
           startIcon={<RiChatAiLine />}
-          aria-label={label}
+          aria-label={launcherLabel}
           onClick={onLauncherClick}
           data-open={open ? "" : undefined}
         >
-          <LauncherText>{label}</LauncherText>
+          <LauncherText>{launcherLabel}</LauncherText>
         </LauncherLabelButton>
       ) : (
         <LauncherIconButton
@@ -552,7 +713,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
           variant="primary"
           edge="circular"
           size="large"
-          aria-label={label}
+          aria-label={launcherLabel}
           onClick={onLauncherClick}
           data-open={open ? "" : undefined}
         >
@@ -579,7 +740,9 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
             onTrackingEvent={onTrackingEvent}
             settings={cardSettings}
             transformBody={transformBody}
-            escalation={{ label: escalateLabel }}
+            escalation={{
+              label: escalateLabel ?? copy.escalate_label ?? ESCALATE_LABEL,
+            }}
             onEscalate={() => {
               escalating.current = true
             }}
@@ -587,12 +750,19 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
               message.data?.awaiting_send
                 ? [
                     {
-                      label: SEND_LABEL,
+                      id: "send",
+                      label: (sentLabels ?? shownLabels.current).send,
                       onPress: () => {
                         confirming.current = true
                       },
                     },
-                    { label: CANCEL_LABEL },
+                    {
+                      id: "cancel",
+                      label: (sentLabels ?? shownLabels.current).cancel,
+                      onPress: () => {
+                        cancelling.current = true
+                      },
+                    },
                   ]
                 : []
             }

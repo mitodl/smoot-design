@@ -540,6 +540,18 @@ describe("AiChat", () => {
     expectPinnedAboveInput(escalate)
   })
 
+  test("a chip keeps focus when its label changes", () => {
+    // Text set in learn-ai's admin can land while the learner is on the chip.
+    const { rerender } = setup({ escalation: { label: "Contact us" } })
+    screen.getByRole("button", { name: "Contact us" }).focus()
+
+    rerender({ escalation: { label: "Talk to a person" } })
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Talk to a person" }),
+    )
+  })
+
   test("offers no escalation when there is nothing to anchor it under", () => {
     // No greeting and no reply yet: the offer renders under a message, so an
     // empty transcript has nowhere to put it.
@@ -700,6 +712,25 @@ describe("AiChat", () => {
     expect(messages[4]).toContainElement(send[0])
     expect(messages[4]).toContainElement(
       screen.getByRole("button", { name: "Cancel" }),
+    )
+  })
+
+  test("a focused action keeps focus when the actions are reordered", async () => {
+    server.use(http.post(API_URL, () => HttpResponse.text(AWAITING_SEND)))
+    const actions =
+      (labels: string[]): AiChatProps["messageActions"] =>
+      (message) =>
+        message.data?.awaiting_send
+          ? labels.map((label) => ({ id: label, label }))
+          : []
+    const { rerender } = setup({ messageActions: actions(["Send", "Stop"]) })
+
+    await user.click(getConversationStarters()[0])
+    ;(await screen.findByRole("button", { name: "Stop" })).focus()
+    rerender({ messageActions: actions(["Stop", "Send"]) })
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Stop" }),
     )
   })
 

@@ -540,14 +540,15 @@ const AiChatDisplay: FC<AiChatDisplayProps> = ({
     lastActions.length === 0
 
   const renderActions = (
-    row: { label: string; onPress?: () => void }[],
+    row: { id?: string; label: string; onPress?: () => void }[],
     Row: typeof ChipRow = ChipRow,
   ) =>
     row.length > 0 ? (
       <Row>
         {row.map((action) => (
           <EscalateChip
-            key={action.label}
+            // An id keeps focus on the same chip through a relabel or reorder.
+            key={action.id ?? action.label}
             type="button"
             onClick={() => {
               // The chip unmounts on press; keep focus off <body>.
@@ -719,7 +720,13 @@ const AiChatDisplay: FC<AiChatDisplayProps> = ({
             >
               {showEscalation
                 ? renderActions(
-                    [{ label: escalation.label, onPress: onEscalate }],
+                    [
+                      {
+                        id: "escalation",
+                        label: escalation.label,
+                        onPress: onEscalate,
+                      },
+                    ],
                     PinnedChipRow,
                   )
                 : null}

@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from "@storybook/nextjs"
 import { http, HttpResponse, delay } from "msw"
 import { ContactUsLauncher } from "./ContactUsLauncher"
 
-const SUPPORT_API = "http://localhost:4567/support"
+// A learn-ai support agent URL, so the launcher also fetches the admin text.
+const SUPPORT_API = "http://localhost:4567/http/support_agent/"
+const COPY_API = "http://localhost:4567/api/v0/support_widget_text/"
 const PAGE_URL = "https://learn.mit.edu/courses/18.01/week-3"
 
 const ASK_FOR_EMAIL =
@@ -17,7 +19,11 @@ const CANCELLED =
   "No problem - I haven't sent anything, and I've put aside what you'd written " +
   "so far. Tell me about it again whenever you're ready and we'll start fresh."
 
-const review = (description: string, email: string) =>
+const review = (
+  description: string,
+  email: string,
+  labels = { send: "Send request", cancel: "Cancel" },
+) =>
   [
     "> Here's what I'll send:",
     ">",
@@ -28,7 +34,7 @@ const review = (description: string, email: string) =>
     `> **Reply to:** ${email}`,
     "",
     "Is anything missing? You can add it below before sending. When it looks " +
-      "right, press Send request, or press Cancel to drop it.",
+      `right, press ${labels.send}, or press ${labels.cancel} to drop it.`,
   ].join("\n")
 
 type Intake = {
@@ -59,7 +65,8 @@ const ANSWER =
  * message blanked, as learn-ai does. Intake asks for an address, shows the
  * ticket for review, then files it on the turn after. The review step is in
  * learn-ai's code rather than its model, so a mock that files the moment an
- * address arrives would demo a flow the backend no longer has.
+ * address arrives would demo a flow the backend no longer has. Like learn-ai,
+ * it reads the `cancel` flag and names the labels the widget sends.
  */
 const supportHandler = (startEscalated: boolean) =>
   http.post(SUPPORT_API, async ({ request }) => {
@@ -68,11 +75,17 @@ const supportHandler = (startEscalated: boolean) =>
       clear_history: clearHistory,
       escalate,
       confirm,
+      cancel,
+      send_label: sendLabel,
+      cancel_label: cancelLabel,
     } = (await request.json()) as {
       message: string
       clear_history: boolean
       escalate?: boolean
       confirm?: boolean
+      cancel?: boolean
+      send_label?: string
+      cancel_label?: string
     }
     // Each card session starts a new thread, so the mock forgets with it.
     if (clearHistory) {
@@ -89,7 +102,7 @@ const supportHandler = (startEscalated: boolean) =>
       return HttpResponse.text(ANSWER)
     }
 
-    if (intake.awaitingSend && message.trim().toLowerCase() === "cancel") {
+    if (intake.awaitingSend && (cancel || /^cancel$/i.test(message.trim()))) {
       intake = freshIntake(startEscalated)
       return HttpResponse.text(CANCELLED)
     }
@@ -117,15 +130,22 @@ const supportHandler = (startEscalated: boolean) =>
     intake.awaitingSend = true
     // learn-ai's flag for the Send request and Cancel buttons.
     return HttpResponse.text(
-      `${review(intake.description.join("\n\n"), intake.email)}\n\n<!-- {"awaiting_send": true} -->`,
+      `${review(intake.description.join("\n\n"), intake.email, {
+        send: sendLabel || "Send request",
+        cancel: cancelLabel || "Cancel",
+      })}\n\n<!-- {"awaiting_send": true} -->`,
     )
   })
+
+/** learn-ai's admin text; `{}` means every field is blank, so the built-in text shows. */
+const copyHandler = (copy: Record<string, string> = {}) =>
+  http.get(COPY_API, () => HttpResponse.json(copy))
 
 const meta: Meta<typeof ContactUsLauncher> = {
   title: "smoot-design/AI/ContactUsLauncher",
   component: ContactUsLauncher,
   parameters: {
-    msw: { handlers: [supportHandler(true)] },
+    msw: { handlers: [supportHandler(true), copyHandler()] },
   },
   args: {
     settings: {
@@ -185,7 +205,7 @@ export const ShowLabel: Story = {
 export const AnswersFirst: Story = {
   name: "Answers first",
   parameters: {
-    msw: { handlers: [supportHandler(false)] },
+    msw: { handlers: [supportHandler(false), copyHandler()] },
   },
 }
 
@@ -199,6 +219,32 @@ export const RequestFails: Story = {
     msw: {
       handlers: [
         http.post(SUPPORT_API, () => new HttpResponse(null, { status: 500 })),
+        copyHandler(),
+      ],
+    },
+  },
+}
+
+/**
+ * Text set in learn-ai's admin: the launcher's name, badge, greeting,
+ * placeholder and every chip come from it. The review's footer names the
+ * renamed Send and Cancel, because the widget sends the labels it shows.
+ */
+export const AdminText: Story = {
+  name: "Text from the admin",
+  parameters: {
+    msw: {
+      handlers: [
+        supportHandler(true),
+        copyHandler({
+          launcher_label: "Need help?",
+          badge: "SUPPORT",
+          greeting: "Hi! Tell us what went wrong and we'll pass it on.",
+          placeholder: "Tell us what happened",
+          escalate_label: "Talk to a person",
+          send_label: "Submit it",
+          cancel_label: "Not now",
+        }),
       ],
     },
   },

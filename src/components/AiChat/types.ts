@@ -197,11 +197,13 @@ type AiChatDisplayProps = {
    * message (usually its `data`). Each press sends `label` as the next user
    * message, with `onPress` called just before so `transformBody` sees any
    * flag it sets. While they show, the escalation button is hidden. Hidden
-   * while a request is open.
+   * while a request is open. Give each an `id` that stays the same when its
+   * label changes, so a focused button keeps focus; without one the label is
+   * used.
    */
   messageActions?: (
     message: AiChatMessage,
-  ) => { label: string; onPress?: () => void }[]
+  ) => { id?: string; label: string; onPress?: () => void }[]
 
   onSubmit?: (
     messageText: string,
