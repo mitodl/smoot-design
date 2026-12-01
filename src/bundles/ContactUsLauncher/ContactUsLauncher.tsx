@@ -8,18 +8,26 @@ import { ActionButton } from "../../components/Button/ActionButton"
 import { Button } from "../../components/Button/Button"
 import { AiDrawer } from "../AiDrawer/AiDrawer"
 import type { AiDrawerSettings } from "../AiDrawer/AiDrawer"
+import { TrackingEventType } from "../AiDrawer/trackingEvents"
+import type { TrackingEvent } from "../AiDrawer/trackingEvents"
 import type { AiChatMessage } from "../../components/AiChat/types"
 import { extractCommentsData } from "../../components/AiChat/utils"
+import {
+  useTranslation,
+  TRANSLATION_KEYS,
+} from "../../contexts/TranslationContext"
 
 type ContactUsLauncherProps = {
   /** Drawer configuration, including the support agent's apiUrl. */
   settings: Omit<AiDrawerSettings, "title">
-  /** The launcher button's accessible name; the button itself is icon-only
-   * unless showLabel is set, in which case it's also the visible text. */
+  /** The launcher button's accessible name, and its visible text when
+   * showLabel is on. Wins over the label set in learn-ai's admin. */
   label?: string
-  /** Shows the label as visible text next to the icon instead of icon-only. */
+  /** Shows the label as text next to the icon on screens wider than the sm
+   * breakpoint. Set false for an icon-only button. */
   showLabel?: boolean
-  /** Text of the button that hands the chat to the support team. */
+  /** Text of the button that hands the chat to the support team. Wins over
+   * the label set in learn-ai's admin. */
   escalateLabel?: string
   className?: string
 }
@@ -42,14 +50,126 @@ const KEEP_INTERACTIVE = "data-contact-us-keep-interactive"
 // "Ask a question" invites one the support bot cannot answer.
 const INPUT_PLACEHOLDER = "Describe what you need"
 
-// learn-ai blanks an escalated turn's message, so this never reaches the ticket.
+// A press always sends this, whatever the chip shows. learn-ai blanks an
+// escalated turn's message, so it never reaches the ticket.
 const ESCALATE_LABEL = "Contact the support team"
 
-// Not "Send": the composer's submit button already has that name. learn-ai
-// files on the confirm flag and blanks this label, so the wording is free.
+// Not "Send": the composer's submit button already has that name. A press
+// sends these words whatever the chip shows: learn-ai checks a Send press for a
+// cancellation before it reads the confirm flag.
 const SEND_LABEL = "Send request"
-// One word learn-ai already reads as a cancellation, so no flag is needed.
+// Sent with the cancel flag. learn-ai before the flag existed cancels on this
+// word instead.
 const CANCEL_LABEL = "Cancel"
+
+const COPY_KEYS = [
+  "launcher_label",
+  "escalate_label",
+  "send_label",
+  "cancel_label",
+  "placeholder",
+  "badge",
+  "greeting",
+] as const
+
+type WidgetCopy = Partial<Record<(typeof COPY_KEYS)[number], string>>
+
+const SUPPORT_AGENT_PATH = /\/http\/support_agent\/$/
+
+// Accessible names collapse runs of whitespace, so "Send  request" and "Send
+// request" are the same button to a screen reader.
+const normalizeLabel = (text: string) =>
+  text.trim().replace(/\s+/g, " ").toLowerCase()
+const sameText = (a: string, b: string) =>
+  normalizeLabel(a) === normalizeLabel(b)
+
+// A pressed chip's label becomes the learner's own message, which renders as
+// Markdown, so only letters, numbers and plain punctuation are let through.
+const PLAIN_LABEL = /^[\p{L}\p{N}][\p{L}\p{N} .,!?'’"()\-:;&/]*$/u
+const NUMBERED_LIST_START = /^\d+[.)]/
+// The greeting renders as Markdown on every learner's page, so an image in it
+// would load from any host for every learner. Same rule as learn-ai's admin.
+const MARKDOWN_IMAGE = /!\[/
+// learn-ai puts the Send and Cancel labels in its replies, which render as
+// Markdown and turn these into links. Same rule as learn-ai's admin.
+const AUTOLINK = /:\/\/|www\./i
+
+/**
+ * The admin checks these too, but a row written another way skips that check.
+ */
+const withUsableCopy = (copy: WidgetCopy, composerSend: string): WidgetCopy => {
+  const usable = { ...copy }
+  for (const key of ["escalate_label", "send_label", "cancel_label"] as const) {
+    const label = usable[key]
+    if (
+      label &&
+      // The composer's submit button already has this name, translated or not.
+      (sameText(label, composerSend) ||
+        !PLAIN_LABEL.test(label) ||
+        NUMBERED_LIST_START.test(label) ||
+        AUTOLINK.test(label))
+    ) {
+      delete usable[key]
+    }
+  }
+  if (usable.greeting && MARKDOWN_IMAGE.test(usable.greeting)) {
+    delete usable.greeting
+  }
+  // Chips are keyed by their text, so Send and Cancel can't match.
+  if (
+    sameText(
+      usable.send_label ?? SEND_LABEL,
+      usable.cancel_label ?? CANCEL_LABEL,
+    )
+  ) {
+    delete usable.send_label
+    delete usable.cancel_label
+  }
+  return usable
+}
+
+/**
+ * Text product set in learn-ai's admin, served next to the support agent. Any
+ * failure leaves {} so the built-in text shows: the widget must never be worse
+ * than it is without the admin.
+ */
+const NO_COPY: WidgetCopy = {}
+
+const useWidgetCopy = (apiUrl: string | undefined): WidgetCopy => {
+  // Kept with the URL it came from, so a changed apiUrl never shows the
+  // previous endpoint's text.
+  const [fetched, setFetched] = useState<{ url: string; copy: WidgetCopy }>()
+  useEffect(() => {
+    if (!apiUrl || !SUPPORT_AGENT_PATH.test(apiUrl)) {
+      return
+    }
+    const controller = new AbortController()
+    fetch(apiUrl.replace(SUPPORT_AGENT_PATH, "/api/v0/support_widget_text/"), {
+      credentials: "omit",
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : {}))
+      .then((data: unknown) => {
+        if (controller.signal.aborted || !data || typeof data !== "object") {
+          return
+        }
+        const fields = data as Record<string, unknown>
+        const strings: WidgetCopy = {}
+        COPY_KEYS.forEach((key) => {
+          const value = fields[key]
+          if (typeof value === "string" && value.trim()) {
+            strings[key] = value.trim()
+          }
+        })
+        setFetched({ url: apiUrl, copy: strings })
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [apiUrl])
+  return fetched && fetched.url === apiUrl ? fetched.copy : NO_COPY
+}
+
+const CONFIRM_CLOSE_TEXT = "Your request hasn't been sent yet. Close anyway?"
 
 // Nothing else on the way in says what this card does.
 const GREETING = [
@@ -66,20 +186,31 @@ const GREETING = [
 // exception is the full-screen mobile card, which is raised to modal level
 // below the sm breakpoint (see PopoverCard).
 //
-// Icon-only: a floating chat bubble reads as "open a chat" the way the FAB
-// pattern common to chat widgets does, which a text pill doesn't signal as
-// clearly. The label still names it for anyone not reading it visually.
+// Labelled by default, per product direction on mitodl/hq#13712. Below sm the
+// text is hidden and it falls back to a round icon, still named by aria-label.
 const LAUNCHER_DIAMETER = "56px"
+
+// The ring keeps the button visible on red and dark page sections. It lives in
+// the shadow so the hover state below can restate it without a border shift.
+const launcherShadow = (white: string) =>
+  `0 0 0 2px ${white}, 0 6px 20px rgba(0, 0, 0, 0.16)`
 
 // Shared between the icon-only circle and the labelled pill below: both float
 // in the same corner and hide (rather than unmount, so focus can return to
 // them on close) while the card covers them.
-const launcherPositionStyles = (theme: { zIndex: { fab: number } }) => ({
+const launcherPositionStyles = (theme: {
+  zIndex: { fab: number }
+  custom: { colors: { white: string } }
+}) => ({
   position: "fixed" as const,
   bottom: CARD_INSET,
   right: CARD_INSET,
   zIndex: theme.zIndex.fab,
-  boxShadow: "0 6px 20px rgba(0, 0, 0, 0.16)",
+  boxShadow: launcherShadow(theme.custom.colors.white),
+  // Button's own hover style drops the shadow, and the ring with it.
+  "&&:hover": {
+    boxShadow: launcherShadow(theme.custom.colors.white),
+  },
   "&[data-open]": {
     visibility: "hidden" as const,
   },
@@ -96,6 +227,41 @@ const LauncherIconButton = styled(ActionButton)(({ theme }) => ({
 const LauncherLabelButton = styled(Button)(({ theme }) => ({
   ...launcherPositionStyles(theme),
   height: LAUNCHER_DIAMETER,
+  // Below sm the text is hidden, so fall back to the icon-only circle.
+  [theme.breakpoints.down("sm")]: {
+    width: LAUNCHER_DIAMETER,
+    minWidth: 0,
+    padding: 0,
+    justifyContent: "center",
+    "& > :first-of-type": { margin: 0 },
+  },
+}))
+
+const LauncherText = styled.span(({ theme }) => ({
+  [theme.breakpoints.down("sm")]: { display: "none" },
+}))
+
+const ConfirmBackdrop = styled.div(({ theme }) => ({
+  position: "absolute",
+  inset: 0,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "24px",
+  backgroundColor: "rgba(0, 0, 0, 0.4)",
+  zIndex: 1,
+  boxSizing: "border-box",
+  "& > div": {
+    backgroundColor: theme.custom.colors.white,
+    borderRadius: "8px",
+    padding: "24px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "16px",
+    maxWidth: "320px",
+  },
+  "& p": { margin: 0 },
+  "& .actions": { display: "flex", gap: "8px", justifyContent: "flex-end" },
 }))
 
 const cardEnter = keyframes({
@@ -142,19 +308,31 @@ const CardBody = styled(AiDrawer)({
     minHeight: 0,
     overflowY: "auto",
     padding: "0 16px",
+    // AiDrawer's sticky header has its own z-index; without this it paints
+    // above the close confirmation's backdrop and stays undimmed.
+    isolation: "isolate",
   },
 })
 
 const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   settings,
-  label = "Contact us",
-  showLabel = false,
-  escalateLabel = ESCALATE_LABEL,
+  label,
+  showLabel = true,
+  escalateLabel,
   className,
 }) => {
+  const { t } = useTranslation()
+  const composerSend = t(TRANSLATION_KEYS.aiChat.send)
+  const fetchedCopy = useWidgetCopy(settings.chat?.apiUrl)
+  const copy = React.useMemo(
+    () => withUsableCopy(fetchedCopy, composerSend),
+    [fetchedCopy, composerSend],
+  )
+  const launcherLabel = label ?? copy.launcher_label ?? "Help"
   const [open, setOpen] = useState(false)
   const [openedViaKeyboard, setOpenedViaKeyboard] = useState(false)
-  const onClose = useCallback(() => setOpen(false), [])
+  const [confirmingClose, setConfirmingClose] = useState(false)
+  const confirmTextId = React.useId()
 
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down("sm"), {
@@ -177,6 +355,14 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   const launcherRef = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)
   const conversationStarted = useRef(false)
+  // Set once a reply reports the ticket was filed; cleared by the next send.
+  const filed = useRef(false)
+  // True from the Send press until its reply ends: the ticket may be filed by
+  // then even though the reply hasn't said so yet.
+  const filing = useRef(false)
+  const focusBeforeConfirm = useRef<HTMLElement | null>(null)
+  const confirmRef = useRef<HTMLDivElement>(null)
+  const cardSession = useRef(0)
   const historyCleared = useRef(false)
   // A ref so transformBody sees the press without waiting for a re-render.
   // Cleared on read: learn-ai blanks every escalated turn's message.
@@ -186,6 +372,21 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   // Where this opening's messages start. A host chatId restores the last
   // visit's transcript, and its reply-to must not carry into a new request.
   const openingStart = useRef(0)
+  const cancelling = useRef(false)
+  // Refs so transformBody, kept stable, reads the labels on screen at send.
+  const shownLabels = useRef({ send: SEND_LABEL, cancel: CANCEL_LABEL })
+  shownLabels.current = {
+    send: copy.send_label ?? SEND_LABEL,
+    cancel: copy.cancel_label ?? CANCEL_LABEL,
+  }
+  // The labels carried by the last request that got a reply. learn-ai's
+  // review footer names these, so the review's chips show them even if newer
+  // copy has landed since, or a later send failed.
+  const pendingLabels = useRef({ send: SEND_LABEL, cancel: CANCEL_LABEL })
+  const [sentLabels, setSentLabels] = useState<{
+    send: string
+    cancel: string
+  }>()
 
   /**
    * learn-ai's ChatRequestSerializer takes a single `message`, so the Vercel
@@ -237,42 +438,66 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       const replyToEmail = replyData.find(
         ({ index, data }) => index >= openingStart.current && data?.user_email,
       )?.data?.user_email
+      filed.current = false
       historyCleared.current = true
+      const labels = shownLabels.current
+      pendingLabels.current = labels
       const escalate = escalating.current
       escalating.current = false
       const confirm = confirming.current
       confirming.current = false
+      const cancel = cancelling.current
+      cancelling.current = false
+      // learn-ai decides on these words, so a chip press sends them whatever
+      // label the admin gave the chip.
+      let message = messages[messages.length - 1].content
+      if (confirm) {
+        message = SEND_LABEL
+      } else if (cancel) {
+        message = CANCEL_LABEL
+      } else if (escalate) {
+        message = ESCALATE_LABEL
+      }
+      filing.current = confirm
       return {
         // Read at send, not at mount: a host that routes client-side changes the
         // URL under a card that init() only ever renders once.
         page_url: hostPageUrl ?? window.location.href,
-        message: messages[messages.length - 1].content,
+        message,
         clear_history: clearHistory,
         // learn-ai prefers a signed-in session and the thread's own address.
         ...(replyToEmail && { user_email: replyToEmail }),
+        // learn-ai names these in the replies that mention the buttons.
+        send_label: labels.send,
+        cancel_label: labels.cancel,
         // Omitted when false so ordinary turns are unchanged on the wire.
         ...(escalate && { escalate: true }),
         ...(confirm && { confirm: true }),
+        ...(cancel && { cancel: true }),
       }
     },
     [hostPageUrl],
   )
 
   // The entry screen has room for a heading and nothing else, so the greeting
-  // is a message in the thread instead. It is a default, so a host that sets
+  // is a message in the thread instead. useChat shows a changed initialMessages
+  // only until the first send, so a greeting that arrives late shows up before
+  // the learner writes and never rewrites a conversation. It is a default, so a host that sets
   // its own (a translated greeting) still wins.
   const cardSettings = React.useMemo(
     () => ({
-      badge: CARD_BADGE,
+      badge: copy.badge ?? CARD_BADGE,
       ...settings,
       title: CARD_TITLE,
       chat: {
-        initialMessages: GREETING,
-        placeholder: INPUT_PLACEHOLDER,
+        initialMessages: copy.greeting
+          ? [{ role: "assistant" as const, content: copy.greeting }]
+          : GREETING,
+        placeholder: copy.placeholder ?? INPUT_PLACEHOLDER,
         ...settings.chat,
       },
     }),
-    [settings],
+    [settings, copy],
   )
 
   const hasDraft = useCallback(() => {
@@ -281,6 +506,85 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     )
     return Boolean(field?.value.trim())
   }, [])
+
+  // Close button and Escape: a request that was started but not filed asks
+  // first, since closing wipes it and nothing reaches support.
+  const requestClose = useCallback(() => {
+    // A typed draft still counts after filing: it is a new request to lose.
+    const nothingToLose = (filed.current || filing.current) && !hasDraft()
+    if (!nothingToLose && (conversationStarted.current || hasDraft())) {
+      focusBeforeConfirm.current = document.activeElement as HTMLElement | null
+      setConfirmingClose(true)
+      return
+    }
+    setOpen(false)
+  }, [hasDraft])
+
+  // Each open gets its own handler: closing doesn't cancel a request, so a
+  // reply can land after the card that sent it is gone and must not touch the
+  // refs the next card relies on.
+  const onTrackingEvent = React.useMemo(() => {
+    const session = open ? cardSession.current : -1
+    return (event: TrackingEvent) => {
+      if (session !== cardSession.current) {
+        return
+      }
+      if (event.type === TrackingEventType.Error) {
+        filing.current = false
+      }
+      if (event.type === TrackingEventType.Response) {
+        filing.current = false
+        setSentLabels(pendingLabels.current)
+        filed.current = Boolean(
+          extractCommentsData(String(event.data?.value ?? ""))?.filed,
+        )
+      }
+    }
+  }, [open])
+
+  const keepChatting = useCallback(() => {
+    // An inert element can't take focus, so lift it before focusing.
+    cardRef.current?.firstElementChild?.removeAttribute("inert")
+    setConfirmingClose(false)
+    const previous = focusBeforeConfirm.current
+    previous?.focus()
+    // Right after Send the old target is disabled or body, which can't take it.
+    if (!previous || document.activeElement !== previous) {
+      cardRef.current
+        ?.querySelector<HTMLElement>("textarea, input[type='text']")
+        ?.focus()
+    }
+  }, [])
+
+  // Desktop leaves the page behind interactive, so wrap Tab inside the dialog.
+  const trapConfirmTab = useCallback((event: KeyboardEvent) => {
+    const buttons = confirmRef.current?.querySelectorAll("button")
+    if (!buttons?.length) {
+      return
+    }
+    const first = buttons[0]
+    const last = buttons[buttons.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }, [])
+
+  // The card behind the confirmation must not take Tab or screen reader focus.
+  useEffect(() => {
+    const body = cardRef.current?.firstElementChild
+    if (!confirmingClose || !body) {
+      return
+    }
+    body.setAttribute("inert", "")
+    confirmRef.current
+      ?.querySelector<HTMLElement>("[data-keep-chatting]")
+      ?.focus()
+    return () => body.removeAttribute("inert")
+  }, [confirmingClose])
 
   // The desktop card is non-modal, so there is no backdrop to catch these.
   useEffect(() => {
@@ -305,6 +609,10 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       setOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab" && confirmingClose) {
+        trapConfirmTab(event)
+        return
+      }
       if (event.key !== "Escape") {
         return
       }
@@ -314,12 +622,19 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       // the only thing on screen, but so does a click on the page mid-draft.
       const focused = document.activeElement
       const inCard = Boolean(focused && cardRef.current?.contains(focused))
+      if (confirmingClose) {
+        // A click on the backdrop leaves focus on body, which is still ours.
+        if (inCard || !focused || focused === document.body) {
+          keepChatting()
+        }
+        return
+      }
       const strayButHarmless =
         (!focused || focused === document.body) && !hasDraft()
       if (!inCard && !strayButHarmless) {
         return
       }
-      setOpen(false)
+      requestClose()
     }
     document.addEventListener("mousedown", onPointerDown)
     document.addEventListener("keydown", onKeyDown)
@@ -327,7 +642,14 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       document.removeEventListener("mousedown", onPointerDown)
       document.removeEventListener("keydown", onKeyDown)
     }
-  }, [open, hasDraft])
+  }, [
+    open,
+    hasDraft,
+    requestClose,
+    confirmingClose,
+    keepChatting,
+    trapConfirmTab,
+  ])
 
   // The full-screen card covers everything, so the page behind it is inerted
   // rather than left for a screen reader or Tab to wander into. Browsers skip
@@ -376,6 +698,10 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       // continuing the thread (and ticket) from this visit.
       conversationStarted.current = false
       historyCleared.current = false
+      filed.current = false
+      filing.current = false
+      cardSession.current += 1
+      setConfirmingClose(false)
     }
     wasOpen.current = open
   }, [open])
@@ -390,10 +716,11 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
           edge="circular"
           size="large"
           startIcon={<RiChatAiLine />}
+          aria-label={launcherLabel}
           onClick={onLauncherClick}
           data-open={open ? "" : undefined}
         >
-          {label}
+          <LauncherText>{launcherLabel}</LauncherText>
         </LauncherLabelButton>
       ) : (
         <LauncherIconButton
@@ -402,7 +729,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
           variant="primary"
           edge="circular"
           size="large"
-          aria-label={label}
+          aria-label={launcherLabel}
           onClick={onLauncherClick}
           data-open={open ? "" : undefined}
         >
@@ -425,10 +752,13 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
             // either, since the inert page behind already keeps Tab in the card.
             trapFocus={false}
             openedViaKeyboard={openedViaKeyboard}
-            onClose={onClose}
+            onClose={requestClose}
+            onTrackingEvent={onTrackingEvent}
             settings={cardSettings}
             transformBody={transformBody}
-            escalation={{ label: escalateLabel }}
+            escalation={{
+              label: escalateLabel ?? copy.escalate_label ?? ESCALATE_LABEL,
+            }}
             onEscalate={() => {
               escalating.current = true
             }}
@@ -436,16 +766,53 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
               message.data?.awaiting_send
                 ? [
                     {
-                      label: SEND_LABEL,
+                      id: "send",
+                      label: (sentLabels ?? shownLabels.current).send,
                       onPress: () => {
                         confirming.current = true
                       },
                     },
-                    { label: CANCEL_LABEL },
+                    {
+                      id: "cancel",
+                      label: (sentLabels ?? shownLabels.current).cancel,
+                      onPress: () => {
+                        cancelling.current = true
+                      },
+                    },
                   ]
                 : []
             }
           />
+          {confirmingClose ? (
+            <ConfirmBackdrop>
+              <div
+                role="alertdialog"
+                aria-modal
+                aria-label="Close request?"
+                aria-describedby={confirmTextId}
+                ref={confirmRef}
+              >
+                <p id={confirmTextId}>{CONFIRM_CLOSE_TEXT}</p>
+                <div className="actions">
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() => setOpen(false)}
+                  >
+                    Close anyway
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="small"
+                    data-keep-chatting
+                    onClick={keepChatting}
+                  >
+                    Keep chatting
+                  </Button>
+                </div>
+              </div>
+            </ConfirmBackdrop>
+          ) : null}
         </PopoverCard>
       ) : null}
     </>
