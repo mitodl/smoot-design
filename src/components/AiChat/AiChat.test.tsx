@@ -892,11 +892,14 @@ const root = (...children: MdNode[]): MdNode => ({ type: "root", children })
 const fence = (source: string, value: string, start = 0, end = source.length) =>
   fenceDisplayMath(source, mathNode(value, start, end))
 
+// A block remark-math misreads, the node it gives for it, and the repair.
+const BROKEN = "Intro:\n\n$$a = b,\nc = d$$\n\nAfter."
+const BROKEN_NODE = mathNode("c = d$$\n\nAfter.", 8, BROKEN.length)
+const FIXED = "Intro:\n\n$$\na = b,\nc = d\n$$\n\nAfter."
+
 test("fenceDisplayMath moves both $$ of a multi-line block onto their own lines", () => {
-  expect(
-    fence("Intro:\n\n$$a = b,\nc = d$$\n\nAfter.", "c = d$$\n\nAfter.", 8),
-  ).toEqual({
-    source: "Intro:\n\n$$\na = b,\nc = d\n$$\n\nAfter.",
+  expect(fenceDisplayMath(BROKEN, BROKEN_NODE)).toEqual({
+    source: FIXED,
     math: "a = b,\nc = d",
     end: [26, 26],
   })
@@ -989,7 +992,7 @@ test("fenceDisplayMath handles CRLF, missing positions and unclosed blocks", () 
     end: [19, 19],
   })
   expect(
-    fenceDisplayMath("$$a = b,\nc = d$$", { type: "math", value: "c = d$$" }),
+    fenceDisplayMath(BROKEN, { type: "math", value: "c = d$$" }),
   ).toBeNull()
   // No closing yet (for example mid-stream): only the opening line moves.
   expect(fence("$$a = b,\nc = d", "c = d")).toEqual({
@@ -1022,23 +1025,17 @@ const runRepair = (source: string, tree: MdNode, parse: jest.Mock) => {
 }
 
 test("remarkRepairDisplayMath returns the re-parsed tree and corrected source", () => {
-  const source = "Intro:\n\n$$a = b,\nc = d$$\n\nAfter."
-  const fixed = "Intro:\n\n$$\na = b,\nc = d\n$$\n\nAfter."
   const repaired = root(mathNode("a = b,\nc = d", 8, 26), {
     type: "paragraph",
   })
   const parse = jest.fn().mockReturnValueOnce(repaired)
 
-  const { result, file } = runRepair(
-    source,
-    root(mathNode("c = d$$\n\nAfter.", 8, 32)),
-    parse,
-  )
+  const { result, file } = runRepair(BROKEN, root(BROKEN_NODE), parse)
 
   expect(parse).toHaveBeenCalledTimes(1)
-  expect(parse).toHaveBeenCalledWith(fixed)
+  expect(parse).toHaveBeenCalledWith(FIXED)
   expect(result).toBe(repaired)
-  expect(file.value).toBe(fixed)
+  expect(file.value).toBe(FIXED)
 })
 
 test("remarkRepairDisplayMath repairs a later block the re-parse reveals", () => {
@@ -1067,46 +1064,30 @@ test("remarkRepairDisplayMath repairs a later block the re-parse reveals", () =>
   expect(file.value).toBe(twice)
 })
 
-test("remarkRepairDisplayMath discards a repair the parser does not confirm", () => {
-  const source = "Intro:\n\n$$a = b,\nc = d$$\n\nAfter."
-  const tree = root(mathNode("c = d$$\n\nAfter.", 8, 32))
-  const notTaken = [
-    // The first line is still not part of the math.
-    root(mathNode("c = d", 8, 26)),
-    // The block does not end at its closing fence.
-    root(mathNode("a = b,\nc = d", 8, 32)),
-  ]
-  for (const repaired of notTaken) {
-    const parse = jest.fn().mockReturnValueOnce(repaired)
-    const { result, file } = runRepair(source, tree, parse)
-    expect(parse).toHaveBeenCalledTimes(1)
-    expect(result).toBe(tree)
-    expect(file.value).toBe(source)
-  }
-})
+test.each([
+  ["the first line is still not part of the math", mathNode("c = d", 8, 26)],
+  [
+    "the block does not end at its closing fence",
+    mathNode("a = b,\nc = d", 8, 32),
+  ],
+])("remarkRepairDisplayMath discards a repair when %s", (_reason, node) => {
+  const tree = root(BROKEN_NODE)
+  const parse = jest.fn().mockReturnValueOnce(root(node))
 
-test("remarkRepairDisplayMath stops after 20 attempts", () => {
-  // 25 blocks with math on the opening line, each 8 characters long.
-  const source = Array(25).fill("$$a\nb\n$$").join("\n\n")
-  const tree = root(
-    ...Array.from({ length: 25 }, (_, i) => mathNode("b", i * 10, i * 10 + 8)),
-  )
-  // Every re-parse comes back unrepaired, so no attempt takes.
-  const parse = jest.fn().mockReturnValue(tree)
+  const { result, file } = runRepair(BROKEN, tree, parse)
 
-  const { result, file } = runRepair(source, tree, parse)
-
-  expect(parse).toHaveBeenCalledTimes(20)
+  expect(parse).toHaveBeenCalledTimes(1)
   expect(result).toBe(tree)
-  expect(file.value).toBe(source)
+  expect(file.value).toBe(BROKEN)
 })
 
-test("remarkRepairDisplayMath repairs the first 20 blocks and leaves the rest", () => {
-  // 25 blocks with math on the opening line. Stands in for the parser on
-  // this one shape: a block is repaired once its opening line is empty.
-  const blocks = (text: string) => {
-    let offset = 0
-    return text.split("\n\n").map((block) => {
+// 25 blocks with math on the opening line, and a stand-in for the parser on
+// that one shape: a block is repaired once its opening line is empty.
+const MANY_BROKEN = Array(25).fill("$$a\nb\n$$").join("\n\n")
+const parseBlocks = (text: string) => {
+  let offset = 0
+  return root(
+    ...text.split("\n\n").map((block) => {
       const node = mathNode(
         block.startsWith("$$\n") ? "a\nb" : "b",
         offset,
@@ -1114,12 +1095,26 @@ test("remarkRepairDisplayMath repairs the first 20 blocks and leaves the rest", 
       )
       offset += block.length + 2
       return node
-    })
-  }
-  const source = Array(25).fill("$$a\nb\n$$").join("\n\n")
-  const parse = jest.fn((text: string) => root(...blocks(text)))
+    }),
+  )
+}
 
-  const { file } = runRepair(source, root(...blocks(source)), parse)
+test("remarkRepairDisplayMath stops after 20 attempts", () => {
+  const tree = parseBlocks(MANY_BROKEN)
+  // Every re-parse comes back unrepaired, so no attempt takes.
+  const parse = jest.fn().mockReturnValue(tree)
+
+  const { result, file } = runRepair(MANY_BROKEN, tree, parse)
+
+  expect(parse).toHaveBeenCalledTimes(20)
+  expect(result).toBe(tree)
+  expect(file.value).toBe(MANY_BROKEN)
+})
+
+test("remarkRepairDisplayMath repairs the first 20 blocks and leaves the rest", () => {
+  const parse = jest.fn(parseBlocks)
+
+  const { file } = runRepair(MANY_BROKEN, parseBlocks(MANY_BROKEN), parse)
 
   expect(parse).toHaveBeenCalledTimes(20)
   expect(file.value).toBe(

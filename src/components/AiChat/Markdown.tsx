@@ -84,11 +84,9 @@ type MdastNode = {
   position?: { start: { offset?: number }; end: { offset?: number } }
 }
 
-// Each repair parses the whole message again. These limit that work per
-// render: the number of repairs tried, and the characters parsed again.
-// Blocks are repaired first to last, and blocks past either limit stay as
-// remark-math parsed them. An ordinary answer is a few thousand characters
-// with a handful of blocks; the character limit is for runaway output.
+// Each repair parses the whole message again, so limit the work per render.
+// Blocks are repaired first to last; blocks past either limit stay as
+// remark-math parsed them.
 const MAX_REPAIRS = 20
 const MAX_REPARSED_CHARS = 200_000
 
@@ -118,29 +116,25 @@ const lineEndAfter = (text: string, index: number) => {
   while (i < text.length && text[i] !== "\n" && text[i] !== "\r") i++
   return i
 }
-// Math text for comparison: line endings unified, trailing space dropped.
-// Spaces inside the math are kept, they can matter to TeX.
+// Math text for comparison. Spaces inside it are kept: they can matter to TeX.
 const normalizeMath = (text: string) => text.replace(/\r\n?/g, "\n").trimEnd()
 
 // remark-math reads a line that starts with "$$" as a fence, like a code
-// fence: the rest of that line is kept aside and not rendered, and the block
-// only ends at a line holding nothing but a "$$" fence. LLMs often write
+// fence: the rest of that line is not rendered, and the block only ends at a
+// line holding nothing but a "$$" fence. LLMs often write
 //
 //   $$a = b,
 //   c = d$$
 //
 // which loses "a = b," and turns the rest of the message into math.
 //
-// Given the source and one display math node the parser found in it, return
-// the source with that block's "$$" on their own lines, or null if the block
-// is left as it is. Also returned, for checking the repair once the new
-// source is parsed: the math the block should hold, and the range its end
-// offset should fall in (just after its closing fence).
+// Returns the source with that block's "$$" on their own lines, with the
+// math the repaired block should hold and the range its end offset should
+// fall in; or null to leave the block alone.
 //
-// Text on the opening line is always taken to be math, never remark-math's
-// "meta". Openings of three or more dollars are left alone. A "$$" inside the
-// math itself (\verb|$$|, \text{$a$$b$}) is taken for the end of the block,
-// which breaks a block that was otherwise well-formed.
+// Text on the opening line is always taken as math. Openings of three or
+// more dollars are skipped. A "$$" inside the math itself (\verb|$$|) is
+// taken for the block's end, which breaks an otherwise well-formed block.
 function fenceDisplayMath(
   source: string,
   node: MdastNode,
@@ -159,26 +153,23 @@ function fenceDisplayMath(
   // has no container prefixes, so a ">" in it is math, not a blockquote.
   const valueClosing = findDisplayMathDelimiter(value, 0, value.length)
   if (!hasFirstLine && valueClosing === -1) return null
-  // An opening line that is the last line of the message may still be
-  // arriving: a one-line "$$x$$" looks like this until its closing "$$"
-  // comes. Leave it until there is more of the message.
+  // An opening line at the end of the message may still be arriving: a
+  // one-line "$$x$$" looks like this until its closing "$$" comes.
   if (valueClosing === -1 && firstLineEnd === source.length) return null
 
-  // Lines added below repeat what precedes the opening "$$" on its line:
-  // indentation and blockquote markers, with list markers blanked out. A
-  // ">" takes one following space for itself, so give it one first.
+  // Added lines repeat what precedes the opening "$$": indentation and ">",
+  // with list markers blanked. A ">" takes the space after it, so add one.
   const prefix = source.slice(lineStartBefore(source, start), start)
   const continuation = prefix
     .replace(/>(?![ \t])/g, "> ")
     .replace(/[-*+]|\d{1,9}[.)]/g, (marker) => " ".repeat(marker.length))
 
-  // Edits are applied last to first so earlier offsets stay valid. `shift`
-  // is how far text after the closing fence's start has moved.
+  // Edits go last to first so earlier offsets stay valid. `shift` is how far
+  // the closing fence has moved.
   let result = source
   let body = value
   let shift = 0
-  // Where the block ends in the source: its closing fence, or where the
-  // parser ended it.
+  // Where the block ends: its closing fence, or where the parser ended it.
   let blockEnd: [number, number] = [end, end]
   if (valueClosing !== -1) {
     body = value.slice(0, valueClosing)
@@ -217,8 +208,7 @@ function fenceDisplayMath(
   }
 }
 
-// The first display math node after `after` for which `visit` returns
-// something.
+// First display math node after offset `after` that `visit` accepts.
 function findDisplayMath<T>(
   node: MdastNode,
   after: number,
@@ -235,11 +225,9 @@ function findDisplayMath<T>(
   return null
 }
 
-// Repairs display math that remark-math misread (see fenceDisplayMath). The
-// parser says which nodes are display math and where they start and end; the
-// fix is made in the source text, and the whole corrected text is parsed
-// again, so nothing is parsed as a fragment. The tree it returns is a fresh
-// parse, so plugins that change the tree (remark-supersub) must run after it.
+// Repairs display math that remark-math misread (see fenceDisplayMath) and
+// parses the whole corrected message again. It returns that new tree, so
+// plugins that change the tree (remark-supersub) must run after it.
 function remarkRepairDisplayMath(this: { parse: (text: string) => MdastNode }) {
   const parse = (text: string) => this.parse(text)
   return (tree: MdastNode, file: { value?: unknown }) => {
@@ -255,9 +243,8 @@ function remarkRepairDisplayMath(this: { parse: (text: string) => MdastNode }) {
       reparsed += repair.source.length
       if (reparsed > MAX_REPARSED_CHARS) break
       after = repair.offset
-      // Keep the repair only if the parser now sees a display math block
-      // that starts at the same place, holds the intended math and ends at
-      // its closing fence. Otherwise leave this block as it was and move on.
+      // Keep the repair only if the parser now sees a block at the same
+      // place, holding the intended math and ending at its closing fence.
       const repaired = parse(repair.source)
       const took = findDisplayMath(
         repaired,
