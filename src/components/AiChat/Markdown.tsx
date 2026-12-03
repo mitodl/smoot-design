@@ -90,17 +90,20 @@ type MdastNode = {
 const MAX_REPAIRS = 20
 const MAX_REPARSED_CHARS = 200_000
 
-// Index of the first "$$" in text[from, to) that is not backslash-escaped
-// and not in a TeX comment (% to the end of the line), or -1.
+// Index of the first "$$" in text[from, to) that is not backslash-escaped,
+// not inside \verb|...| and not in a TeX comment (% to the end of the line),
+// or -1.
 function findDisplayMathDelimiter(
   text: string,
   from: number,
   to: number,
 ): number {
-  const DELIMITER_ESCAPE_OR_COMMENT = /\\[\s\S]|%[^\r\n]*|\$\$/g
-  DELIMITER_ESCAPE_OR_COMMENT.lastIndex = from
+  // The \verb span is capped so a line of unfinished ones stays cheap to scan.
+  const DELIMITER_OR_SKIPPED =
+    /\\verb\*?([^a-zA-Z\s])[^\r\n]{0,200}?\1|\\[\s\S]|%[^\r\n]*|\$\$/g
+  DELIMITER_OR_SKIPPED.lastIndex = from
   let match
-  while ((match = DELIMITER_ESCAPE_OR_COMMENT.exec(text)) && match.index < to) {
+  while ((match = DELIMITER_OR_SKIPPED.exec(text)) && match.index < to) {
     if (match[0] === "$$") return match.index
   }
   return -1
@@ -133,8 +136,8 @@ const normalizeMath = (text: string) => text.replace(/\r\n?/g, "\n").trimEnd()
 // fall in; or null to leave the block alone.
 //
 // Text on the opening line is always taken as math. Openings of three or
-// more dollars are skipped. A "$$" inside the math itself (\verb|$$|) is
-// taken for the block's end, which breaks an otherwise well-formed block.
+// more dollars are skipped. A "$$" inside the math itself (\text{$a$$b$})
+// is taken for the block's end, which breaks an otherwise well-formed block.
 function fenceDisplayMath(
   source: string,
   node: MdastNode,

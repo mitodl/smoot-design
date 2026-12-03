@@ -954,6 +954,19 @@ test("fenceDisplayMath ignores a $$ in a TeX comment", () => {
   expect(fence(hidden, hidden.slice(3))).toBeNull()
 })
 
+test("fenceDisplayMath ignores a $$ inside \\verb", () => {
+  // The verbatim $$ is not where this well-formed block ends.
+  const source = "$$\nf(x) = \\verb|$$| + 1\n$$\n\nAfter."
+  expect(
+    fence(source, "f(x) = \\verb|$$| + 1", 0, source.indexOf("\n\nAfter.")),
+  ).toBeNull()
+  // The closing after a \verb span is still found.
+  const broken = "$$\na = \\verb*!$$!,\nb$$\n\nAfter."
+  expect(fence(broken, broken.slice(3))?.source).toBe(
+    "$$\na = \\verb*!$$!,\nb\n$$\n\nAfter.",
+  )
+})
+
 test("fenceDisplayMath repeats blockquote and list prefixes on added lines", () => {
   expect(fence("> $$a = b,\n> c = d$$\n\nAfter.", "c = d$$", 2, 20)).toEqual({
     source: "> $$\n> a = b,\n> c = d\n> $$\n\nAfter.",
