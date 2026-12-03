@@ -138,7 +138,7 @@ const normalizeMath = (text: string) => text.replace(/\r\n?/g, "\n").trimEnd()
 // offset should fall in (just after its closing fence).
 //
 // Text on the opening line is always taken to be math, never remark-math's
-// "meta". Fences of three or more dollars are left alone. A "$$" inside the
+// "meta". Openings of three or more dollars are left alone. A "$$" inside the
 // math itself (\verb|$$|, \text{$a$$b$}) is taken for the end of the block,
 // which breaks a block that was otherwise well-formed.
 function fenceDisplayMath(
