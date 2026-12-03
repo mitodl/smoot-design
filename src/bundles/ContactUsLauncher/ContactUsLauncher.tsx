@@ -369,6 +369,9 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   const escalating = useRef(false)
   // Same, for Send: a stored press would approve every later turn.
   const confirming = useRef(false)
+  // Where this opening's messages start. A host chatId restores the last
+  // visit's transcript, and its reply-to must not carry into a new request.
+  const openingStart = useRef(0)
   const cancelling = useRef(false)
   // Refs so transformBody, kept stable, reads the labels on screen at send.
   const shownLabels = useRef({ send: SEND_LABEL, cancel: CANCEL_LABEL })
@@ -416,14 +419,25 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       conversationStarted.current = true
       // Skips replies with no metadata: learn-ai's throttle text has none and
       // never reached a thread.
-      const lastData = [...messages]
+      const replyData = messages
+        .map((m, index) => ({
+          index,
+          data: m.role === "assistant" ? extractCommentsData(m.content) : null,
+        }))
+        .filter(({ data }) => data && Object.keys(data).length > 0)
         .reverse()
-        .filter((m) => m.role === "assistant")
-        .map((m) => extractCommentsData(m.content))
-        .find((data) => data && Object.keys(data).length > 0)
+      const lastData = replyData[0]?.data
       // A filed thread files nothing more, so the next request needs its own.
       // Safe to repeat on a retry: nothing files on a thread's first turn.
       const clearHistory = !historyCleared.current || Boolean(lastData?.filed)
+      if (!historyCleared.current) {
+        openingStart.current = messages.length - 1
+      }
+      // The address a filed thread used. A new thread starts with empty state,
+      // so without this a learner with no session is asked for it again.
+      const replyToEmail = replyData.find(
+        ({ index, data }) => index >= openingStart.current && data?.user_email,
+      )?.data?.user_email
       filed.current = false
       historyCleared.current = true
       const labels = shownLabels.current
@@ -451,6 +465,8 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
         page_url: hostPageUrl ?? window.location.href,
         message,
         clear_history: clearHistory,
+        // learn-ai prefers a signed-in session and the thread's own address.
+        ...(replyToEmail && { user_email: replyToEmail }),
         // learn-ai names these in the replies that mention the buttons.
         send_label: labels.send,
         cancel_label: labels.cancel,
