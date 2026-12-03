@@ -138,8 +138,9 @@ const normalizeMath = (text: string) => text.replace(/\r\n?/g, "\n").trimEnd()
 // offset should fall in (just after its closing fence).
 //
 // Text on the opening line is always taken to be math, never remark-math's
-// "meta". Not handled: fences of three or more dollars, and a "$$" that is
-// part of the math itself (\verb|$$|).
+// "meta". Fences of three or more dollars are left alone. A "$$" inside the
+// math itself (\verb|$$|, \text{$a$$b$}) is taken for the end of the block,
+// which breaks a block that was otherwise well-formed.
 function fenceDisplayMath(
   source: string,
   node: MdastNode,
@@ -158,6 +159,10 @@ function fenceDisplayMath(
   // has no container prefixes, so a ">" in it is math, not a blockquote.
   const valueClosing = findDisplayMathDelimiter(value, 0, value.length)
   if (!hasFirstLine && valueClosing === -1) return null
+  // An opening line that is the last line of the message may still be
+  // arriving: a one-line "$$x$$" looks like this until its closing "$$"
+  // comes. Leave it until there is more of the message.
+  if (valueClosing === -1 && firstLineEnd === source.length) return null
 
   // Lines added below repeat what precedes the opening "$$" on its line:
   // indentation and blockquote markers, with list markers blanked out. A

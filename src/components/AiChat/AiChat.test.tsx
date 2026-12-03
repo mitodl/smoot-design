@@ -999,6 +999,15 @@ test("fenceDisplayMath handles CRLF, missing positions and unclosed blocks", () 
   })
 })
 
+test("fenceDisplayMath leaves an opening line that is still arriving", () => {
+  // A one-line $$x$$ looks like an opening line until its closing $$ comes.
+  expect(fence("Intro:\n\n$$\\frac{1}{d", "", 8)).toBeNull()
+  // Once a line follows it, the opening line is known to be complete.
+  expect(fence("Intro:\n\n$$a = b,\n", "", 8)?.source).toBe(
+    "Intro:\n\n$$\na = b,\n",
+  )
+})
+
 test("fenceDisplayMath keeps spaces on the opening line", () => {
   expect(fence("$$\\text{a  \nb}$$\nAfter.", "b}$$\nAfter.")?.source).toBe(
     "$$\n\\text{a  \nb}\n$$\nAfter.",
