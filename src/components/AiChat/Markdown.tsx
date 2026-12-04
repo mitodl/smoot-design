@@ -91,19 +91,24 @@ const MAX_REPAIRS = 20
 const MAX_REPARSED_CHARS = 200_000
 
 // Index of the first "$$" in text[from, to) that is not backslash-escaped,
-// not inside \verb|...| and not in a TeX comment (% to the end of the line),
-// or -1.
+// not inside \verb|...| and not in a TeX comment (% to the end of the line);
+// -1 if there is none; or null if a \verb before it may hold that "$$".
 function findDisplayMathDelimiter(
   text: string,
   from: number,
   to: number,
-): number {
-  // The \verb span is capped so a line of unfinished ones stays cheap to scan.
+): number | null {
+  // A \verb span is skipped when it closes within 200 characters on its line;
+  // the cap keeps a line of unclosed ones cheap to scan. As in MathJax, the
+  // delimiter is the next non-space character (there is no \verb*). Any other
+  // \verb could hold a "$$" (MathJax's span can cross lines), so it is unclear.
   const DELIMITER_OR_SKIPPED =
-    /\\verb\*?([^a-zA-Z\s])[^\r\n]{0,200}?\1|\\[\s\S]|%[^\r\n]*|\$\$/g
+    /\\verb(?![a-zA-Z])[ \t]*(\S)[^\r\n]{0,200}?\1|(\\verb(?![a-zA-Z]))|\\[\s\S]|%[^\r\n]*|\$\$/gu
   DELIMITER_OR_SKIPPED.lastIndex = from
+  const scanned = text.slice(0, to)
   let match
-  while ((match = DELIMITER_OR_SKIPPED.exec(text)) && match.index < to) {
+  while ((match = DELIMITER_OR_SKIPPED.exec(scanned))) {
+    if (match[2]) return null
     if (match[0] === "$$") return match.index
   }
   return -1
@@ -155,6 +160,7 @@ function fenceDisplayMath(
   // A "$$" inside the value is where the block was meant to end. The value
   // has no container prefixes, so a ">" in it is math, not a blockquote.
   const valueClosing = findDisplayMathDelimiter(value, 0, value.length)
+  if (valueClosing === null) return null
   if (!hasFirstLine && valueClosing === -1) return null
   // An opening line at the end of the message may still be arriving: a
   // one-line "$$x$$" looks like this until its closing "$$" comes.
@@ -175,9 +181,14 @@ function fenceDisplayMath(
   // Where the block ends: its closing fence, or where the parser ended it.
   let blockEnd: [number, number] = [end, end]
   if (valueClosing !== -1) {
+    // A \verb on the opening line may run on and hold that "$$". The opening
+    // line itself never holds a "$$": remark-math would not take it as a fence.
+    if (findDisplayMathDelimiter(source, openingEnd, firstLineEnd) === null) {
+      return null
+    }
     body = value.slice(0, valueClosing)
     const closing = findDisplayMathDelimiter(source, firstLineEnd, end)
-    if (closing === -1) return null
+    if (closing === null || closing === -1) return null
     let closingEnd = closing + 2
     while (source[closingEnd] === "$") closingEnd++
     const trailingEnd = lineEndAfter(source, closingEnd)

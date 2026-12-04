@@ -960,11 +960,58 @@ test("fenceDisplayMath ignores a $$ inside \\verb", () => {
   expect(
     fence(source, "f(x) = \\verb|$$| + 1", 0, source.indexOf("\n\nAfter.")),
   ).toBeNull()
-  // The closing after a \verb span is still found.
-  const broken = "$$\na = \\verb*!$$!,\nb$$\n\nAfter."
+  // As in MathJax, there is no \verb*: here * is the delimiter.
+  const starred = "$$\na = \\verb*|x|$$*\n$$\n\nAfter."
+  expect(
+    fence(starred, "a = \\verb*|x|$$*", 0, starred.indexOf("\n\nAfter.")),
+  ).toBeNull()
+  // The closing after a \verb span is still found, including one with spaces
+  // before its delimiter, which MathJax skips.
+  const broken = "$$\na = \\verb*!$$!*,\nb$$\n\nAfter."
   expect(fence(broken, broken.slice(3))?.source).toBe(
-    "$$\na = \\verb*!$$!,\nb\n$$\n\nAfter.",
+    "$$\na = \\verb*!$$!*,\nb\n$$\n\nAfter.",
   )
+  const spaced = "$$\na = \\verb \t|$$|,\nb$$\n\nAfter."
+  expect(fence(spaced, spaced.slice(3))?.source).toBe(
+    "$$\na = \\verb \t|$$|,\nb\n$$\n\nAfter.",
+  )
+  // An emoji delimiter is one character, not two.
+  const emoji = "$$\na = \\verb😀x😁$$😀,\nb$$\n\nAfter."
+  expect(fence(emoji, emoji.slice(3))?.source).toBe(
+    "$$\na = \\verb😀x😁$$😀,\nb\n$$\n\nAfter.",
+  )
+  // A span of up to 200 characters is skipped.
+  const span200 = `$$\na = \\verb|${"x".repeat(198)}$$|,\nb$$\n\nAfter.`
+  expect(fence(span200, span200.slice(3))?.source).toBe(
+    `$$\na = \\verb|${"x".repeat(198)}$$|,\nb\n$$\n\nAfter.`,
+  )
+})
+
+test("fenceDisplayMath leaves a block alone when a \\verb span's end is unclear", () => {
+  // Each of these \verb spans could hold a $$, so a block holding one is left
+  // as remark-math parsed it: longer than 200 characters, not closed on its
+  // line, or with a newline before the delimiter.
+  for (const verb of [
+    `\\verb|${"x".repeat(199)}$$|`,
+    "\\verb|x$$",
+    "\\verb\n|$$|",
+    "\\verb\r\n|$$|",
+  ]) {
+    const wellFormed = `$$\na = ${verb}\n$$\n\nAfter.`
+    expect(
+      fence(
+        wellFormed,
+        wellFormed.slice(3, wellFormed.indexOf("\n$$\n\nAfter.")),
+        0,
+        wellFormed.indexOf("\n\nAfter."),
+      ),
+    ).toBeNull()
+    const broken = `$$\na = ${verb},\nb$$\n\nAfter.`
+    expect(fence(broken, broken.slice(3))).toBeNull()
+  }
+  // The same holds for a \verb on the opening line.
+  const opening = "$$a = \\verb|\n$$|\n$$\n\nAfter."
+  expect(fence(opening, "$$|", 0, opening.indexOf("\n\nAfter."))).toBeNull()
 })
 
 test("fenceDisplayMath repeats blockquote and list prefixes on added lines", () => {
