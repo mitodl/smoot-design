@@ -3,7 +3,11 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import user from "@testing-library/user-event"
 import { AiChat } from "./AiChat"
-import { replaceMathjax } from "./Markdown"
+import {
+  replaceMathjax,
+  fenceDisplayMath,
+  remarkRepairDisplayMath,
+} from "./Markdown"
 import { ThemeProvider } from "../ThemeProvider/ThemeProvider"
 import * as React from "react"
 import { AiChatProps } from "./types"
@@ -871,4 +875,349 @@ test("replaceMathjax replaces unsupported MathJax syntax", () => {
   Bye now.
   `
   expect(replaceMathjax(input)).toBe(expectedOutput)
+})
+
+// The real remark-math parser is mocked in jest, so these build its output by
+// hand. A display math node's value is the text between its fence lines,
+// without blockquote or list prefixes; a block with no closing fence of its
+// own runs to the end of its container, so its value does too.
+type MdNode = Parameters<typeof fenceDisplayMath>[1]
+const mathNode = (value: string, start: number, end: number): MdNode => ({
+  type: "math",
+  value,
+  position: { start: { offset: start }, end: { offset: end } },
+})
+const root = (...children: MdNode[]): MdNode => ({ type: "root", children })
+// fenceDisplayMath on a node that runs to the end of the source by default.
+const fence = (source: string, value: string, start = 0, end = source.length) =>
+  fenceDisplayMath(source, mathNode(value, start, end))
+
+// A block remark-math misreads, the node it gives for it, and the repair.
+const BROKEN = "Intro:\n\n$$a = b,\nc = d$$\n\nAfter."
+const BROKEN_NODE = mathNode("c = d$$\n\nAfter.", 8, BROKEN.length)
+const FIXED = "Intro:\n\n$$\na = b,\nc = d\n$$\n\nAfter."
+
+test("fenceDisplayMath moves both $$ of a multi-line block onto their own lines", () => {
+  expect(fenceDisplayMath(BROKEN, BROKEN_NODE)).toEqual({
+    source: FIXED,
+    math: "a = b,\nc = d",
+    end: [26, 26],
+  })
+  // Only the opening line needs moving; the closing fence is left as is.
+  expect(fence("$$a = b,\nc = d\n$$\n\nAfter.", "c = d", 0, 17)?.source).toBe(
+    "$$\na = b,\nc = d\n$$\n\nAfter.",
+  )
+  // Only the closing needs moving.
+  expect(
+    fence("$$\na = b,\nc = d$$\n\nAfter.", "a = b,\nc = d$$\n\nAfter.")?.source,
+  ).toBe("$$\na = b,\nc = d\n$$\n\nAfter.")
+})
+
+test("fenceDisplayMath moves text after the closing $$ to its own line", () => {
+  const source = "$$\na = b,\nc = d$$ where d is new.\n\nAfter."
+  expect(fence(source, source.slice(3))).toEqual({
+    source: "$$\na = b,\nc = d\n$$\nwhere d is new.\n\nAfter.",
+    math: "a = b,\nc = d",
+    end: [18, 18],
+  })
+})
+
+test("fenceDisplayMath skips an escaped \\$\\$ when looking for the closing", () => {
+  const source = "$$\na = \\$\\$5,\nc = d$$\n\nAfter."
+  expect(fence(source, source.slice(3))?.source).toBe(
+    "$$\na = \\$\\$5,\nc = d\n$$\n\nAfter.",
+  )
+})
+
+test("fenceDisplayMath leaves a well-formed block alone", () => {
+  expect(fence("$$\na = b\n$$\n\nAfter.", "a = b", 0, 11)).toBeNull()
+})
+
+test("fenceDisplayMath ignores a $$ in a TeX comment", () => {
+  // The comment's $$ is not where this well-formed block ends.
+  const source = "$$\nx = 1 % $$ ignore this\ny = 2\n$$\n\nAfter."
+  expect(
+    fence(
+      source,
+      "x = 1 % $$ ignore this\ny = 2",
+      0,
+      source.indexOf("\n\nAfter."),
+    ),
+  ).toBeNull()
+  // \% is a percent sign, not a comment, so the closing after it counts.
+  const escaped = "$$\nx = 50\\% of y$$\nAfter."
+  expect(fence(escaped, escaped.slice(3))?.source).toBe(
+    "$$\nx = 50\\% of y\n$$\nAfter.",
+  )
+  // An unescaped % hides a closing on the same line: the block is left as is.
+  const hidden = "$$\nx = 50% of y$$\nAfter."
+  expect(fence(hidden, hidden.slice(3))).toBeNull()
+})
+
+test("fenceDisplayMath ignores a $$ inside \\verb", () => {
+  // The verbatim $$ is not where this well-formed block ends.
+  const source = "$$\nf(x) = \\verb|$$| + 1\n$$\n\nAfter."
+  expect(
+    fence(source, "f(x) = \\verb|$$| + 1", 0, source.indexOf("\n\nAfter.")),
+  ).toBeNull()
+  // As in MathJax, there is no \verb*: here * is the delimiter.
+  const starred = "$$\na = \\verb*|x|$$*\n$$\n\nAfter."
+  expect(
+    fence(starred, "a = \\verb*|x|$$*", 0, starred.indexOf("\n\nAfter.")),
+  ).toBeNull()
+  // The closing after a \verb span is still found, including one with spaces
+  // before its delimiter, which MathJax skips.
+  const broken = "$$\na = \\verb*!$$!*,\nb$$\n\nAfter."
+  expect(fence(broken, broken.slice(3))?.source).toBe(
+    "$$\na = \\verb*!$$!*,\nb\n$$\n\nAfter.",
+  )
+  const spaced = "$$\na = \\verb \t|$$|,\nb$$\n\nAfter."
+  expect(fence(spaced, spaced.slice(3))?.source).toBe(
+    "$$\na = \\verb \t|$$|,\nb\n$$\n\nAfter.",
+  )
+  // An emoji delimiter is one character, not two.
+  const emoji = "$$\na = \\verb😀x😁$$😀,\nb$$\n\nAfter."
+  expect(fence(emoji, emoji.slice(3))?.source).toBe(
+    "$$\na = \\verb😀x😁$$😀,\nb\n$$\n\nAfter.",
+  )
+  // A span of up to 200 characters is skipped.
+  const span200 = `$$\na = \\verb|${"x".repeat(198)}$$|,\nb$$\n\nAfter.`
+  expect(fence(span200, span200.slice(3))?.source).toBe(
+    `$$\na = \\verb|${"x".repeat(198)}$$|,\nb\n$$\n\nAfter.`,
+  )
+})
+
+test("fenceDisplayMath leaves a block alone when a \\verb span's end is unclear", () => {
+  // Each of these \verb spans could hold a $$, so a block holding one is left
+  // as remark-math parsed it: longer than 200 characters, not closed on its
+  // line, or with a newline before the delimiter.
+  for (const verb of [
+    `\\verb|${"x".repeat(199)}$$|`,
+    "\\verb|x$$",
+    "\\verb\n|$$|",
+    "\\verb\r\n|$$|",
+  ]) {
+    const wellFormed = `$$\na = ${verb}\n$$\n\nAfter.`
+    expect(
+      fence(
+        wellFormed,
+        wellFormed.slice(3, wellFormed.indexOf("\n$$\n\nAfter.")),
+        0,
+        wellFormed.indexOf("\n\nAfter."),
+      ),
+    ).toBeNull()
+    const broken = `$$\na = ${verb},\nb$$\n\nAfter.`
+    expect(fence(broken, broken.slice(3))).toBeNull()
+  }
+  // The same holds for a \verb on the opening line.
+  const opening = "$$a = \\verb|\n$$|\n$$\n\nAfter."
+  expect(fence(opening, "$$|", 0, opening.indexOf("\n\nAfter."))).toBeNull()
+})
+
+test("fenceDisplayMath repeats blockquote and list prefixes on added lines", () => {
+  expect(fence("> $$a = b,\n> c = d$$\n\nAfter.", "c = d$$", 2, 20)).toEqual({
+    source: "> $$\n> a = b,\n> c = d\n> $$\n\nAfter.",
+    math: "a = b,\nc = d",
+    end: [26, 26],
+  })
+  expect(fence("- $$a = b,\n  c = d$$\n- next", "c = d$$", 2, 21)?.source).toBe(
+    "- $$\n  a = b,\n  c = d\n  $$\n- next",
+  )
+  expect(fence(">- $$a\n>   b$$", "b$$", 3)?.source).toBe(
+    ">- $$\n>   a\n>   b\n>   $$",
+  )
+})
+
+test("fenceDisplayMath keeps a > before the closing as math", () => {
+  expect(fence("$$a\n>$$\nAfter.", ">$$\nAfter.")).toEqual({
+    source: "$$\na\n>\n$$\nAfter.",
+    math: "a\n>",
+    end: [9, 9],
+  })
+})
+
+test("fenceDisplayMath skips three-dollar openings and keeps a $$$ closing whole", () => {
+  expect(fence("$$$a\nb$$$\n\nAfter.", "b$$$\n\nAfter.")).toBeNull()
+  expect(fence("$$a\nb$$$\n\nAfter.", "b$$$\n\nAfter.")?.source).toBe(
+    "$$\na\nb\n$$$\n\nAfter.",
+  )
+})
+
+test("fenceDisplayMath handles CRLF, missing positions and unclosed blocks", () => {
+  expect(
+    fence("$$a = b,\r\nc = d$$\r\n\r\nAfter.", "c = d$$\r\n\r\nAfter."),
+  ).toEqual({
+    source: "$$\na = b,\r\nc = d\n$$\r\n\r\nAfter.",
+    math: "a = b,\nc = d",
+    end: [19, 19],
+  })
+  expect(
+    fenceDisplayMath(BROKEN, { type: "math", value: "c = d$$" }),
+  ).toBeNull()
+  // No closing yet (for example mid-stream): only the opening line moves.
+  expect(fence("$$a = b,\nc = d", "c = d")).toEqual({
+    source: "$$\na = b,\nc = d",
+    math: "a = b,\nc = d",
+    end: [15, 15],
+  })
+})
+
+test("fenceDisplayMath leaves an opening line that is still arriving", () => {
+  // A one-line $$x$$ looks like an opening line until its closing $$ comes.
+  expect(fence("Intro:\n\n$$\\frac{1}{d", "", 8)).toBeNull()
+  // Once a line follows it, the opening line is known to be complete.
+  expect(fence("Intro:\n\n$$a = b,\n", "", 8)?.source).toBe(
+    "Intro:\n\n$$\na = b,\n",
+  )
+})
+
+test("fenceDisplayMath keeps spaces on the opening line", () => {
+  expect(fence("$$\\text{a  \nb}$$\nAfter.", "b}$$\nAfter.")?.source).toBe(
+    "$$\n\\text{a  \nb}\n$$\nAfter.",
+  )
+})
+
+// Runs the plugin's transformer with `parse` standing in for the processor's.
+const runRepair = (source: string, tree: MdNode, parse: jest.Mock) => {
+  const file = { value: source }
+  const result = remarkRepairDisplayMath.call({ parse })(tree, file)
+  return { result, file }
+}
+
+test("remarkRepairDisplayMath returns the re-parsed tree and corrected source", () => {
+  const repaired = root(mathNode("a = b,\nc = d", 8, 26), {
+    type: "paragraph",
+  })
+  const parse = jest.fn().mockReturnValueOnce(repaired)
+
+  const { result, file } = runRepair(BROKEN, root(BROKEN_NODE), parse)
+
+  expect(parse).toHaveBeenCalledTimes(1)
+  expect(parse).toHaveBeenCalledWith(FIXED)
+  expect(result).toBe(repaired)
+  expect(file.value).toBe(FIXED)
+})
+
+test("remarkRepairDisplayMath repairs a later block the re-parse reveals", () => {
+  // The first block swallows the second until it is repaired.
+  const source = "$$a\nb$$\n\nMid.\n\n$$c\nd$$\n\nEnd."
+  const once = "$$\na\nb\n$$\n\nMid.\n\n$$c\nd$$\n\nEnd."
+  const twice = "$$\na\nb\n$$\n\nMid.\n\n$$\nc\nd\n$$\n\nEnd."
+  const afterFirst = root(
+    mathNode("a\nb", 0, 9),
+    mathNode("d$$\n\nEnd.", 17, 30),
+  )
+  const afterSecond = root(mathNode("a\nb", 0, 9), mathNode("c\nd", 17, 26))
+  const parse = jest
+    .fn()
+    .mockReturnValueOnce(afterFirst)
+    .mockReturnValueOnce(afterSecond)
+
+  const { result, file } = runRepair(
+    source,
+    root(mathNode("b$$\n\nMid.\n\n$$c\nd$$\n\nEnd.", 0, 28)),
+    parse,
+  )
+
+  expect(parse.mock.calls).toEqual([[once], [twice]])
+  expect(result).toBe(afterSecond)
+  expect(file.value).toBe(twice)
+})
+
+test.each([
+  ["the first line is still not part of the math", mathNode("c = d", 8, 26)],
+  [
+    "the block does not end at its closing fence",
+    mathNode("a = b,\nc = d", 8, 32),
+  ],
+])("remarkRepairDisplayMath discards a repair when %s", (_reason, node) => {
+  const tree = root(BROKEN_NODE)
+  const parse = jest.fn().mockReturnValueOnce(root(node))
+
+  const { result, file } = runRepair(BROKEN, tree, parse)
+
+  expect(parse).toHaveBeenCalledTimes(1)
+  expect(result).toBe(tree)
+  expect(file.value).toBe(BROKEN)
+})
+
+// 25 blocks with math on the opening line, and a stand-in for the parser on
+// that one shape: a block is repaired once its opening line is empty.
+const MANY_BROKEN = Array(25).fill("$$a\nb\n$$").join("\n\n")
+const parseBlocks = (text: string) => {
+  let offset = 0
+  return root(
+    ...text.split("\n\n").map((block) => {
+      const node = mathNode(
+        block.startsWith("$$\n") ? "a\nb" : "b",
+        offset,
+        offset + block.length,
+      )
+      offset += block.length + 2
+      return node
+    }),
+  )
+}
+
+test("remarkRepairDisplayMath stops after 20 attempts", () => {
+  const tree = parseBlocks(MANY_BROKEN)
+  // Every re-parse comes back unrepaired, so no attempt takes.
+  const parse = jest.fn().mockReturnValue(tree)
+
+  const { result, file } = runRepair(MANY_BROKEN, tree, parse)
+
+  expect(parse).toHaveBeenCalledTimes(20)
+  expect(result).toBe(tree)
+  expect(file.value).toBe(MANY_BROKEN)
+})
+
+test("remarkRepairDisplayMath repairs the first 20 blocks and leaves the rest", () => {
+  const parse = jest.fn(parseBlocks)
+
+  const { file } = runRepair(MANY_BROKEN, parseBlocks(MANY_BROKEN), parse)
+
+  expect(parse).toHaveBeenCalledTimes(20)
+  expect(file.value).toBe(
+    [...Array(20).fill("$$\na\nb\n$$"), ...Array(5).fill("$$a\nb\n$$")].join(
+      "\n\n",
+    ),
+  )
+})
+
+test("remarkRepairDisplayMath stops once it has re-parsed 200,000 characters", () => {
+  // Two broken blocks in a long message: the second repair would take the
+  // total past the limit, so only the first is made.
+  const filler = "x".repeat(120_000)
+  const source = `$$a\nb$$\n\n${filler}\n\n$$c\nd$$`
+  const once = `$$\na\nb\n$$\n\n${filler}\n\n$$c\nd$$`
+  const afterFirst = root(
+    mathNode("a\nb", 0, 9),
+    mathNode("d$$", once.indexOf("$$c"), once.length),
+  )
+  const parse = jest.fn().mockReturnValue(afterFirst)
+
+  const { result, file } = runRepair(
+    source,
+    root(mathNode(source.slice(4), 0, source.length)),
+    parse,
+  )
+
+  expect(parse).toHaveBeenCalledTimes(1)
+  expect(result).toBe(afterFirst)
+  expect(file.value).toBe(once)
+})
+
+test("remarkRepairDisplayMath does not parse again when nothing needs repair", () => {
+  const source = "$$\na\n$$\n\nInline $$x$$ math."
+  const tree = root(mathNode("a", 0, 7), {
+    type: "paragraph",
+    children: [{ type: "inlineMath", value: "x" }],
+  })
+  const parse = jest.fn()
+
+  const { result, file } = runRepair(source, tree, parse)
+
+  expect(parse).not.toHaveBeenCalled()
+  expect(result).toBe(tree)
+  expect(file.value).toBe(source)
 })

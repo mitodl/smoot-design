@@ -183,6 +183,79 @@ Math is rendered using MathJax only if the \`useMathJax\` prop is set to true.`,
 }
 
 /**
+ * LLMs often start a display equation on the line that opens it, or end it on
+ * the line that closes it:
+ *
+ * ```
+ * $$a = b,
+ * c = d$$
+ * ```
+ *
+ * `remark-math` reads a line that starts with `$$` as a fence, so without a
+ * repair the first line is dropped and the rest of the message becomes one
+ * math block. Every equation below should render, with the prose, list,
+ * quote, code block, link and subscripts around them intact.
+ */
+export const MathMultilineDisplayBlocks: Story = {
+  parameters: {
+    height: "800px",
+  },
+  args: {
+    requestOpts: { apiUrl: TEST_API_STREAMING },
+    entryScreenEnabled: false,
+    conversationStarters: [],
+    initialMessages: [
+      {
+        role: "assistant",
+        content: `The key relationship is between interplanar spacing and the length of a reciprocal-lattice vector:
+
+$$d_{hkl}=\\frac{1}{|\\mathbf g_{hkl}|},\\qquad
+\\mathbf g_{hkl}=h\\mathbf a_1^*+k\\mathbf a_2^*+l\\mathbf a_3^*.$$
+
+Because the crystal axes meet at $90^\\circ$, you can combine those into a convenient equation:
+
+$$\\frac{1}{d_{hkl}^{\\,2}}=\\frac{h^2}{a^2}+\\frac{k^2}{b^2}+\\frac{l^2}{c^2}.$$
+
+Polar coordinates, as in the [course notes][notes], in an aligned block:
+
+$$\\begin{aligned}
+x &= r\\cos\\theta \\\\
+y &= r\\sin\\theta
+\\end{aligned}$$
+
+[notes]: https://mit.edu
+
+Water is H~2~O and carbon dioxide is CO~2~.
+
+1. A list item holding a multi-line block:
+
+   $$a^2 + b^2
+   = c^2$$
+
+2. The next item.
+
+> A quote holding one:
+>
+> $$E = mc^2,
+> p = mv$$
+
+A code block whose line starts with \`$$\` stays literal code:
+
+\`\`\`
+$$this is not math
+and neither is this$$
+\`\`\`
+
+That is the end of the message.
+
+<!-- {"note": "tolerance default=\\"5%\\"", "thread_id": "story"} -->`,
+      },
+    ],
+    useMathJax: true,
+  },
+}
+
+/**
  * > **⚠ NOTE:** Although the `boldsymbol` package is lazily loaded by default,
  * > we have found that on slow networks a race condition can occur resulting in
  * > un-rendered boldsymbol commands. This behavior can be reproduced by removing
