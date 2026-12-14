@@ -77,7 +77,8 @@
       "import": "./dist/type-augmentation/index.d.ts",
       "require": "./dist/type-augmentation/index.d.ts",
       "default": "./dist/type-augmentation/index.d.ts"
-    }
+    },
+    "./bundles/*": "./dist/bundles/*"
   },
   "dependencies": {
     "@ai-sdk/react": "1.2.12",
