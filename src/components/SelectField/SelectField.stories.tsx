@@ -7,7 +7,7 @@ import { MenuItem } from "../MenuItem/MenuItem"
 
 import Stack from "@mui/material/Stack"
 import Grid from "@mui/material/Grid"
-import { fn } from "@storybook/test"
+import { fn } from "storybook/test"
 
 const SIZES = ["small", "medium", "large"] satisfies SelectFieldProps["size"][]
 const meta: Meta<typeof SelectField> = {
