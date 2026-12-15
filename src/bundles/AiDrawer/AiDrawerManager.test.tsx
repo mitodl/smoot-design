@@ -98,6 +98,8 @@ describe("AiDrawerManager", () => {
     }),
   )
 
+  beforeAll(() => server.listen())
+
   beforeEach(() => {
     jest.resetAllMocks()
   })
@@ -112,8 +114,6 @@ describe("AiDrawerManager", () => {
     message: AiDrawerInitMessage,
     props: Partial<AiDrawerManagerProps> = {},
   ) => {
-    server.listen()
-
     render(
       <AiDrawerManager messageOrigin="http://localhost:6006" {...props} />,
       {
@@ -158,7 +158,6 @@ describe("AiDrawerManager", () => {
   test("posts a drawer-closed message back to the opener on close (slot)", async () => {
     // The AskTIM trigger is in a cross-origin iframe, so on close the manager
     // signals the opener window (event.source) to refocus its own trigger.
-    server.listen()
     const iframe = document.createElement("iframe")
     document.body.appendChild(iframe)
     const opener = iframe.contentWindow as Window
@@ -202,7 +201,6 @@ describe("AiDrawerManager", () => {
   test("posts a focus-trigger message to the opener without closing on return-to-block (slot)", async () => {
     // Return-to-block refocuses the trigger but leaves the drawer open, so it
     // messages the opener without tearing the drawer down.
-    server.listen()
     const iframe = document.createElement("iframe")
     document.body.appendChild(iframe)
     const opener = iframe.contentWindow as Window
@@ -252,7 +250,6 @@ describe("AiDrawerManager", () => {
   test("posts a drawer-closed message when the host closes the slot externally", async () => {
     // A host can dismiss the slot with an ai-drawer-close message instead of the
     // in-drawer Close button; the trigger must still get its focus-return.
-    server.listen()
     const iframe = document.createElement("iframe")
     document.body.appendChild(iframe)
     const opener = iframe.contentWindow as Window
@@ -305,7 +302,6 @@ describe("AiDrawerManager", () => {
     // The modal variant keeps every drawer mounted, so the opener must be tracked
     // per instance: closing the first drawer must refocus its own trigger, not the
     // most-recently-opened one.
-    server.listen()
     const iframeA = document.createElement("iframe")
     const iframeB = document.createElement("iframe")
     document.body.appendChild(iframeA)
