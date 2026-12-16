@@ -15,7 +15,7 @@ global.ResizeObserver =
 const setScrollHeight = (el: HTMLElement, value: number) =>
   Object.defineProperty(el, "scrollHeight", { value, configurable: true })
 
-const setup = () => {
+const setup = (content = document.createElement("div")) => {
   const el = document.createElement("div")
   let top = 500
   Object.defineProperty(el, "clientHeight", { value: 500 })
@@ -30,7 +30,7 @@ const setup = () => {
   renderHook(() =>
     useScrollSnap({
       scrollElement: el,
-      contentElement: document.createElement("div"),
+      contentElement: content,
       threshold: 200,
     }),
   )
@@ -68,6 +68,22 @@ test("stays put when a scroll up and growth land in the same frame", () => {
   grow()
 
   expect(el.scrollTop).toBe(100)
+})
+
+test("doesn't scroll while the content is in a hidden panel", () => {
+  // AiDrawer keeps the chat mounted but hidden behind the Summary tab, which
+  // shares the scroll element and starts at the top.
+  const panel = document.createElement("div")
+  const content = document.createElement("div")
+  panel.appendChild(content)
+  const el = setup(content)
+
+  panel.hidden = true
+  el.scrollTop = 0
+  setScrollHeight(el, 1400)
+  grow()
+
+  expect(el.scrollTop).toBe(0)
 })
 
 test("leaves a reader who scrolled up where they are", () => {

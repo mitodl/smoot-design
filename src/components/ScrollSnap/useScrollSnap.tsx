@@ -38,7 +38,11 @@ const useScrollSnap = ({
         threshold
     }
     const onGrow = () => {
-      if (atBottom) scrollToBottom(scrollElement)
+      // A hidden panel (AiDrawer's kept-mounted chat tab) shares the scroll
+      // element with the visible tab, which owns its position.
+      if (atBottom && !contentElement?.closest("[hidden]")) {
+        scrollToBottom(scrollElement)
+      }
       seenHeight = scrollElement.scrollHeight
     }
     onGrow()
