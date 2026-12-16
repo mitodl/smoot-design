@@ -461,6 +461,20 @@ const AiChatDisplay: FC<AiChatDisplayProps> = ({
       ?.focus({ preventScroll: true })
   }
 
+  // A chip can unmount while focused for reasons other than its own press
+  // (a reply starts loading, the host hides the escalation). Removal fires no
+  // blur, so this stays true and focus is moved off <body> after the commit.
+  const chipHasFocus = useRef(false)
+  React.useLayoutEffect(() => {
+    if (
+      chipHasFocus.current &&
+      (!document.activeElement || document.activeElement === document.body)
+    ) {
+      chipHasFocus.current = false
+      focusComposer()
+    }
+  })
+
   useEffect(() => {
     if (
       problemSetListResponse &&
@@ -550,6 +564,12 @@ const AiChatDisplay: FC<AiChatDisplayProps> = ({
             // An id keeps focus on the same chip through a relabel or reorder.
             key={action.id ?? action.label}
             type="button"
+            onFocus={() => {
+              chipHasFocus.current = true
+            }}
+            onBlur={() => {
+              chipHasFocus.current = false
+            }}
             onClick={() => {
               // The chip unmounts on press; keep focus off <body>.
               focusComposer()
