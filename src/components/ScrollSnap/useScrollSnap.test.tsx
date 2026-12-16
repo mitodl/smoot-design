@@ -47,6 +47,29 @@ test("follows content that grows past the threshold in one step", () => {
   expect(el.scrollTop).toBe(900)
 })
 
+test("follows growth when a scroll event lands before the resize callback", () => {
+  // Sending scrolls to the old bottom, then the message is appended in the
+  // same frame, so the scroll event already sees the taller content.
+  const el = setup()
+
+  setScrollHeight(el, 1400)
+  fireEvent.scroll(el)
+  grow()
+
+  expect(el.scrollTop).toBe(900)
+})
+
+test("stays put when a scroll up and growth land in the same frame", () => {
+  const el = setup()
+
+  el.scrollTop = 100
+  setScrollHeight(el, 1400)
+  fireEvent.scroll(el)
+  grow()
+
+  expect(el.scrollTop).toBe(100)
+})
+
 test("leaves a reader who scrolled up where they are", () => {
   const el = setup()
 

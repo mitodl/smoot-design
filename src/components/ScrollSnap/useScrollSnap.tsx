@@ -28,11 +28,18 @@ const useScrollSnap = ({
     // Measured on scroll, not on growth: a reply that arrives whole can be
     // taller than the threshold, so measuring after it lands never snaps.
     let atBottom = distanceFromBottom(scrollElement) < threshold
+    // A scroll event can fire after the content grew but before onGrow runs,
+    // so it is measured against the height onGrow last saw.
+    let seenHeight = scrollElement.scrollHeight
     const onScroll = () => {
-      atBottom = distanceFromBottom(scrollElement) < threshold
+      const height = Math.min(scrollElement.scrollHeight, seenHeight)
+      atBottom =
+        height - scrollElement.clientHeight - scrollElement.scrollTop <
+        threshold
     }
     const onGrow = () => {
       if (atBottom) scrollToBottom(scrollElement)
+      seenHeight = scrollElement.scrollHeight
     }
     onGrow()
     scrollElement.addEventListener("scroll", onScroll)
