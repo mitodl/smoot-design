@@ -1742,7 +1742,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@emotion/react@npm:^11.11.1":
+"@emotion/react@npm:11.14.0":
   version: 11.14.0
   resolution: "@emotion/react@npm:11.14.0"
   dependencies:
@@ -1783,7 +1783,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@emotion/styled@npm:^11.11.0":
+"@emotion/styled@npm:11.14.1":
   version: 11.14.1
   resolution: "@emotion/styled@npm:11.14.1"
   dependencies:
@@ -2057,7 +2057,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@faker-js/faker@npm:^10.0.0":
+"@faker-js/faker@npm:10.6.0":
   version: 10.6.0
   resolution: "@faker-js/faker@npm:10.6.0"
   checksum: 10/f45220ceae76133d831dee8c8f5c8566767bfd857b7f872b5ec58866b68da889dabe96e805a598e095a6c58eae250363a7f335aa0afc513cb2ad5fe69e2a967f
@@ -2653,7 +2653,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jest/environment@npm:30.5.2, @jest/environment@npm:^30.0.0":
+"@jest/environment@npm:30.5.2":
   version: 30.5.2
   resolution: "@jest/environment@npm:30.5.2"
   dependencies:
@@ -2953,75 +2953,75 @@ __metadata:
   dependencies:
     "@ai-sdk/react": "npm:1.2.12"
     "@emotion/cache": "npm:^11.14.0"
-    "@emotion/react": "npm:^11.11.1"
-    "@emotion/styled": "npm:^11.11.0"
-    "@faker-js/faker": "npm:^10.0.0"
+    "@emotion/react": "npm:11.14.0"
+    "@emotion/styled": "npm:11.14.1"
+    "@faker-js/faker": "npm:10.6.0"
     "@j178/prek": "npm:0.5.3"
-    "@jest/environment": "npm:^30.0.0"
-    "@mui/lab": "npm:^7.0.0-beta.12"
-    "@mui/material": "npm:^7.0.0"
-    "@mui/system": "npm:^7.0.0"
+    "@jest/environment": "npm:30.5.2"
+    "@mui/lab": "npm:7.0.0-beta.17"
+    "@mui/material": "npm:7.3.11"
+    "@mui/system": "npm:7.3.11"
     "@mui/utils": "npm:^7.0.0"
-    "@remixicon/react": "npm:^4.2.0"
-    "@storybook/addon-docs": "npm:^10.0.0"
-    "@storybook/addon-links": "npm:^10.0.0"
-    "@storybook/addon-onboarding": "npm:^10.0.0"
-    "@storybook/addon-webpack5-compiler-swc": "npm:^4.0.0"
-    "@storybook/nextjs": "npm:^10.0.0"
-    "@storybook/react-webpack5": "npm:^10.0.0"
-    "@swc/jest": "npm:^0.2.37"
-    "@testing-library/dom": "npm:^10.4.0"
-    "@testing-library/jest-dom": "npm:^6.6.3"
-    "@testing-library/react": "npm:^16.0.1"
+    "@remixicon/react": "npm:4.9.0"
+    "@storybook/addon-docs": "npm:10.6.10"
+    "@storybook/addon-links": "npm:10.6.10"
+    "@storybook/addon-onboarding": "npm:10.6.10"
+    "@storybook/addon-webpack5-compiler-swc": "npm:4.0.7"
+    "@storybook/nextjs": "npm:10.6.10"
+    "@storybook/react-webpack5": "npm:10.6.10"
+    "@swc/jest": "npm:0.2.39"
+    "@testing-library/dom": "npm:10.4.2"
+    "@testing-library/jest-dom": "npm:6.9.1"
+    "@testing-library/react": "npm:16.3.3"
     "@testing-library/user-event": "npm:14.6.1"
-    "@types/jest": "npm:^30.0.0"
-    "@types/lodash": "npm:^4.17.13"
+    "@types/jest": "npm:30.0.0"
+    "@types/lodash": "npm:4.17.28"
     "@types/react": "npm:19.1.10"
     "@types/react-dom": "npm:19.1.7"
-    "@types/stylis": "npm:^4"
-    "@typescript-eslint/eslint-plugin": "npm:^8.13.0"
-    "@typescript-eslint/typescript-estree": "npm:^8.13.0"
+    "@types/stylis": "npm:4.2.7"
+    "@typescript-eslint/eslint-plugin": "npm:8.75.0"
+    "@typescript-eslint/typescript-estree": "npm:8.75.0"
     better-react-mathjax: "npm:^2.3.0"
     classnames: "npm:^2.5.1"
     conventional-changelog-conventionalcommits: "npm:^9.0.0"
     eslint: "npm:8.57.1"
-    eslint-config-mitodl: "npm:^2.1.0"
-    eslint-config-prettier: "npm:^10.0.0"
-    eslint-import-resolver-typescript: "npm:^4.0.0"
-    eslint-plugin-import: "npm:^2.29.1"
-    eslint-plugin-jest: "npm:^29.0.0"
-    eslint-plugin-mdx: "npm:^3.0.0"
-    eslint-plugin-react: "npm:^7.34.3"
-    eslint-plugin-react-hooks: "npm:^5.0.0"
+    eslint-config-mitodl: "npm:2.1.0"
+    eslint-config-prettier: "npm:10.2.0"
+    eslint-import-resolver-typescript: "npm:4.4.6"
+    eslint-plugin-import: "npm:2.32.0"
+    eslint-plugin-jest: "npm:29.17.2"
+    eslint-plugin-mdx: "npm:3.10.1"
+    eslint-plugin-react: "npm:7.37.5"
+    eslint-plugin-react-hooks: "npm:5.2.0"
     eslint-plugin-storybook: "npm:10.2.1"
-    eslint-plugin-styled-components-a11y: "npm:^2.1.35"
-    eslint-plugin-testing-library: "npm:^7.0.0"
-    jest: "npm:^30.0.0"
-    jest-environment-jsdom: "npm:^30.0.0"
-    jest-extended: "npm:^7.0.0"
-    jest-fail-on-console: "npm:^3.3.1"
-    jest-fixed-jsdom: "npm:^0.0.11"
-    jest-watch-typeahead: "npm:^3.0.0"
+    eslint-plugin-styled-components-a11y: "npm:2.2.1"
+    eslint-plugin-testing-library: "npm:7.16.3"
+    jest: "npm:30.5.2"
+    jest-environment-jsdom: "npm:30.5.2"
+    jest-extended: "npm:7.0.0"
+    jest-fail-on-console: "npm:3.3.4"
+    jest-fixed-jsdom: "npm:0.0.11"
+    jest-watch-typeahead: "npm:3.0.1"
     lodash: "npm:^4.17.21"
-    msw: "npm:^2.7.0"
-    msw-storybook-addon: "npm:^2.0.5"
-    next: "npm:^15.0.2"
-    prettier: "npm:^3.3.3"
-    react: "npm:^19.0.0"
-    react-dom: "npm:^19.0.0"
+    msw: "npm:2.15.0"
+    msw-storybook-addon: "npm:2.0.7"
+    next: "npm:15.5.29"
+    prettier: "npm:3.10.2"
+    react: "npm:19.3.1"
+    react-dom: "npm:19.3.1"
     react-markdown: "npm:^10.0.0"
     rehype-mathjax: "npm:^7.1.0"
     rehype-raw: "npm:^7.0.0"
     remark-math: "npm:^6.0.0"
     remark-supersub: "npm:^1.0.0"
-    semantic-release: "npm:^25.0.2"
-    storybook: "npm:^10.0.0"
+    semantic-release: "npm:25.0.9"
+    storybook: "npm:10.6.10"
     tiny-invariant: "npm:^1.3.1"
-    ts-node: "npm:^10.9.2"
-    tsconfig-paths-webpack-plugin: "npm:^4.1.0"
-    type-fest: "npm:^5.0.0"
-    typescript: "npm:^5.6.3"
-    vite: "npm:^7.0.0"
+    ts-node: "npm:10.9.2"
+    tsconfig-paths-webpack-plugin: "npm:4.2.0"
+    type-fest: "npm:5.10.0"
+    typescript: "npm:5.9.3"
+    vite: "npm:7.3.8"
     zod: "npm:^4.0.0"
   peerDependencies:
     "@emotion/react": ^11.11.1
@@ -3056,7 +3056,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/lab@npm:^7.0.0-beta.12":
+"@mui/lab@npm:7.0.0-beta.17":
   version: 7.0.0-beta.17
   resolution: "@mui/lab@npm:7.0.0-beta.17"
   dependencies:
@@ -3087,7 +3087,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/material@npm:^7.0.0":
+"@mui/material@npm:7.3.11":
   version: 7.3.11
   resolution: "@mui/material@npm:7.3.11"
   dependencies:
@@ -3163,7 +3163,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/system@npm:^7.0.0, @mui/system@npm:^7.3.11, @mui/system@npm:^7.3.2":
+"@mui/system@npm:7.3.11, @mui/system@npm:^7.3.11, @mui/system@npm:^7.3.2":
   version: 7.3.11
   resolution: "@mui/system@npm:7.3.11"
   dependencies:
@@ -4286,7 +4286,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@remixicon/react@npm:^4.2.0":
+"@remixicon/react@npm:4.9.0":
   version: 4.9.0
   resolution: "@remixicon/react@npm:4.9.0"
   peerDependencies:
@@ -4690,7 +4690,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@storybook/addon-docs@npm:^10.0.0":
+"@storybook/addon-docs@npm:10.6.10":
   version: 10.6.10
   resolution: "@storybook/addon-docs@npm:10.6.10"
   dependencies:
@@ -4711,7 +4711,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@storybook/addon-links@npm:^10.0.0":
+"@storybook/addon-links@npm:10.6.10":
   version: 10.6.10
   resolution: "@storybook/addon-links@npm:10.6.10"
   dependencies:
@@ -4729,7 +4729,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@storybook/addon-onboarding@npm:^10.0.0":
+"@storybook/addon-onboarding@npm:10.6.10":
   version: 10.6.10
   resolution: "@storybook/addon-onboarding@npm:10.6.10"
   peerDependencies:
@@ -4738,7 +4738,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@storybook/addon-webpack5-compiler-swc@npm:^4.0.0":
+"@storybook/addon-webpack5-compiler-swc@npm:4.0.7":
   version: 4.0.7
   resolution: "@storybook/addon-webpack5-compiler-swc@npm:4.0.7"
   dependencies:
@@ -4806,7 +4806,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@storybook/nextjs@npm:^10.0.0":
+"@storybook/nextjs@npm:10.6.10":
   version: 10.6.10
   resolution: "@storybook/nextjs@npm:10.6.10"
   dependencies:
@@ -4924,7 +4924,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@storybook/react-webpack5@npm:^10.0.0":
+"@storybook/react-webpack5@npm:10.6.10":
   version: 10.6.10
   resolution: "@storybook/react-webpack5@npm:10.6.10"
   dependencies:
@@ -5121,7 +5121,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@swc/jest@npm:^0.2.37":
+"@swc/jest@npm:0.2.39":
   version: 0.2.39
   resolution: "@swc/jest@npm:0.2.39"
   dependencies:
@@ -5143,7 +5143,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@testing-library/dom@npm:^10.4.0, @testing-library/dom@npm:^10.4.1":
+"@testing-library/dom@npm:10.4.2, @testing-library/dom@npm:^10.4.1":
   version: 10.4.2
   resolution: "@testing-library/dom@npm:10.4.2"
   dependencies:
@@ -5159,7 +5159,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@testing-library/jest-dom@npm:6.9.1, @testing-library/jest-dom@npm:^6.6.3":
+"@testing-library/jest-dom@npm:6.9.1":
   version: 6.9.1
   resolution: "@testing-library/jest-dom@npm:6.9.1"
   dependencies:
@@ -5173,7 +5173,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@testing-library/react@npm:^16.0.1":
+"@testing-library/react@npm:16.3.3":
   version: 16.3.3
   resolution: "@testing-library/react@npm:16.3.3"
   dependencies:
@@ -5417,7 +5417,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/jest@npm:^30.0.0":
+"@types/jest@npm:30.0.0":
   version: 30.0.0
   resolution: "@types/jest@npm:30.0.0"
   dependencies:
@@ -5459,7 +5459,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/lodash@npm:^4.17.13":
+"@types/lodash@npm:4.17.28":
   version: 4.17.28
   resolution: "@types/lodash@npm:4.17.28"
   checksum: 10/8164e097e5439a891ce126de06aa917c40f7758902394d780ea9fac66c5d383dda70e79182cf682d0842dc6cc5f22aee3539fe813df2a368d25cc2944038c90d
@@ -5590,7 +5590,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/stylis@npm:^4":
+"@types/stylis@npm:4.2.7":
   version: 4.2.7
   resolution: "@types/stylis@npm:4.2.7"
   checksum: 10/068c7fd64ee2e1649b06615da57c76dd9f5be1836e310ebf94aa08193c3544d48944079ce6e94ba89b72b716944f217234a86fecc28185246c1787f02ad0eae1
@@ -5641,7 +5641,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@typescript-eslint/eslint-plugin@npm:^8.13.0":
+"@typescript-eslint/eslint-plugin@npm:8.75.0":
   version: 8.75.0
   resolution: "@typescript-eslint/eslint-plugin@npm:8.75.0"
   dependencies:
@@ -5770,7 +5770,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@typescript-eslint/typescript-estree@npm:8.75.0, @typescript-eslint/typescript-estree@npm:^8.13.0":
+"@typescript-eslint/typescript-estree@npm:8.75.0":
   version: 8.75.0
   resolution: "@typescript-eslint/typescript-estree@npm:8.75.0"
   dependencies:
@@ -8836,7 +8836,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-config-mitodl@npm:^2.1.0":
+"eslint-config-mitodl@npm:2.1.0":
   version: 2.1.0
   resolution: "eslint-config-mitodl@npm:2.1.0"
   dependencies:
@@ -8857,7 +8857,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-config-prettier@npm:^10.0.0":
+"eslint-config-prettier@npm:10.2.0":
   version: 10.2.0
   resolution: "eslint-config-prettier@npm:10.2.0"
   peerDependencies:
@@ -8897,7 +8897,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-import-resolver-typescript@npm:^4.0.0":
+"eslint-import-resolver-typescript@npm:4.4.6":
   version: 4.4.6
   resolution: "eslint-import-resolver-typescript@npm:4.4.6"
   dependencies:
@@ -8964,7 +8964,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-import@npm:^2.29.1":
+"eslint-plugin-import@npm:2.32.0":
   version: 2.32.0
   resolution: "eslint-plugin-import@npm:2.32.0"
   dependencies:
@@ -8993,7 +8993,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-jest@npm:^29.0.0":
+"eslint-plugin-jest@npm:29.17.2":
   version: 29.17.2
   resolution: "eslint-plugin-jest@npm:29.17.2"
   dependencies:
@@ -9039,7 +9039,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-mdx@npm:^3.0.0":
+"eslint-plugin-mdx@npm:3.10.1":
   version: 3.10.1
   resolution: "eslint-plugin-mdx@npm:3.10.1"
   dependencies:
@@ -9058,7 +9058,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-react-hooks@npm:^5.0.0":
+"eslint-plugin-react-hooks@npm:5.2.0":
   version: 5.2.0
   resolution: "eslint-plugin-react-hooks@npm:5.2.0"
   peerDependencies:
@@ -9067,7 +9067,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-react@npm:^7.34.3":
+"eslint-plugin-react@npm:7.37.5":
   version: 7.37.5
   resolution: "eslint-plugin-react@npm:7.37.5"
   dependencies:
@@ -9107,7 +9107,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-styled-components-a11y@npm:^2.1.35":
+"eslint-plugin-styled-components-a11y@npm:2.2.1":
   version: 2.2.1
   resolution: "eslint-plugin-styled-components-a11y@npm:2.2.1"
   dependencies:
@@ -9119,7 +9119,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-testing-library@npm:^7.0.0":
+"eslint-plugin-testing-library@npm:7.16.3":
   version: 7.16.3
   resolution: "eslint-plugin-testing-library@npm:7.16.3"
   dependencies:
@@ -11467,7 +11467,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest-environment-jsdom@npm:^30.0.0":
+"jest-environment-jsdom@npm:30.5.2":
   version: 30.5.2
   resolution: "jest-environment-jsdom@npm:30.5.2"
   dependencies:
@@ -11499,7 +11499,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest-extended@npm:^7.0.0":
+"jest-extended@npm:7.0.0":
   version: 7.0.0
   resolution: "jest-extended@npm:7.0.0"
   dependencies:
@@ -11516,7 +11516,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest-fail-on-console@npm:^3.3.1":
+"jest-fail-on-console@npm:3.3.4":
   version: 3.3.4
   resolution: "jest-fail-on-console@npm:3.3.4"
   peerDependencies:
@@ -11525,7 +11525,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest-fixed-jsdom@npm:^0.0.11":
+"jest-fixed-jsdom@npm:0.0.11":
   version: 0.0.11
   resolution: "jest-fixed-jsdom@npm:0.0.11"
   peerDependencies:
@@ -11755,7 +11755,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest-watch-typeahead@npm:^3.0.0":
+"jest-watch-typeahead@npm:3.0.1":
   version: 3.0.1
   resolution: "jest-watch-typeahead@npm:3.0.1"
   dependencies:
@@ -11812,7 +11812,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest@npm:^30.0.0":
+"jest@npm:30.5.2":
   version: 30.5.2
   resolution: "jest@npm:30.5.2"
   dependencies:
@@ -13429,7 +13429,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"msw-storybook-addon@npm:^2.0.5":
+"msw-storybook-addon@npm:2.0.7":
   version: 2.0.7
   resolution: "msw-storybook-addon@npm:2.0.7"
   dependencies:
@@ -13440,7 +13440,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"msw@npm:^2.7.0":
+"msw@npm:2.15.0":
   version: 2.15.0
   resolution: "msw@npm:2.15.0"
   dependencies:
@@ -13553,7 +13553,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"next@npm:^15.0.2":
+"next@npm:15.5.29":
   version: 15.5.29
   resolution: "next@npm:15.5.29"
   dependencies:
@@ -15027,7 +15027,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prettier@npm:^3.3.3":
+"prettier@npm:3.10.2":
   version: 3.10.2
   resolution: "prettier@npm:3.10.2"
   bin:
@@ -15342,7 +15342,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-dom@npm:^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0, react-dom@npm:^19.0.0":
+"react-dom@npm:19.3.1, react-dom@npm:^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0":
   version: 19.3.1
   resolution: "react-dom@npm:19.3.1"
   dependencies:
@@ -15411,7 +15411,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react@npm:^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0, react@npm:^19.0.0":
+"react@npm:19.3.1, react@npm:^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0":
   version: 19.3.1
   resolution: "react@npm:19.3.1"
   checksum: 10/8305f553520125f1b202998d403bf5b69de732d3e9d6ac3d42c53eeabc1c612a4f2ee68f5f9d17277258fc880252b0d5073750317a5c8801c83d9a4382e4b322
@@ -16174,7 +16174,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semantic-release@npm:^25.0.2":
+"semantic-release@npm:25.0.9":
   version: 25.0.9
   resolution: "semantic-release@npm:25.0.9"
   dependencies:
@@ -16719,7 +16719,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"storybook@npm:^10.0.0":
+"storybook@npm:10.6.10":
   version: 10.6.10
   resolution: "storybook@npm:10.6.10"
   dependencies:
@@ -17590,7 +17590,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ts-node@npm:^10.9.2":
+"ts-node@npm:10.9.2":
   version: 10.9.2
   resolution: "ts-node@npm:10.9.2"
   dependencies:
@@ -17628,7 +17628,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tsconfig-paths-webpack-plugin@npm:^4.0.1, tsconfig-paths-webpack-plugin@npm:^4.1.0":
+"tsconfig-paths-webpack-plugin@npm:4.2.0, tsconfig-paths-webpack-plugin@npm:^4.0.1":
   version: 4.2.0
   resolution: "tsconfig-paths-webpack-plugin@npm:4.2.0"
   dependencies:
@@ -17711,6 +17711,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"type-fest@npm:5.10.0, type-fest@npm:^5.2.0, type-fest@npm:^5.4.4, type-fest@npm:^5.5.0":
+  version: 5.10.0
+  resolution: "type-fest@npm:5.10.0"
+  dependencies:
+    tagged-tag: "npm:^1.0.0"
+  checksum: 10/299a575a3d2bbc74f70da508629c448806dd5c51cbd2c5adf05b1755636f9f3b12c803b2c52c0eac561d4472ddc5e8ab42b88954cb238b101c9d4595906aea7f
+  languageName: node
+  linkType: hard
+
 "type-fest@npm:^0.20.2":
   version: 0.20.2
   resolution: "type-fest@npm:0.20.2"
@@ -17750,15 +17759,6 @@ __metadata:
   version: 4.41.0
   resolution: "type-fest@npm:4.41.0"
   checksum: 10/617ace794ac0893c2986912d28b3065ad1afb484cad59297835a0807dc63286c39e8675d65f7de08fafa339afcb8fe06a36e9a188b9857756ae1e92ee8bda212
-  languageName: node
-  linkType: hard
-
-"type-fest@npm:^5.0.0, type-fest@npm:^5.2.0, type-fest@npm:^5.4.4, type-fest@npm:^5.5.0":
-  version: 5.10.0
-  resolution: "type-fest@npm:5.10.0"
-  dependencies:
-    tagged-tag: "npm:^1.0.0"
-  checksum: 10/299a575a3d2bbc74f70da508629c448806dd5c51cbd2c5adf05b1755636f9f3b12c803b2c52c0eac561d4472ddc5e8ab42b88954cb238b101c9d4595906aea7f
   languageName: node
   linkType: hard
 
@@ -17814,7 +17814,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"typescript@npm:^5.6.3":
+"typescript@npm:5.9.3":
   version: 5.9.3
   resolution: "typescript@npm:5.9.3"
   bin:
@@ -17824,7 +17824,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"typescript@patch:typescript@npm%3A^5.6.3#optional!builtin<compat/typescript>":
+"typescript@patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>":
   version: 5.9.3
   resolution: "typescript@patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"
   bin:
@@ -18389,7 +18389,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vite@npm:^7.0.0":
+"vite@npm:7.3.8":
   version: 7.3.8
   resolution: "vite@npm:7.3.8"
   dependencies:
