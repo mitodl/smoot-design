@@ -24,19 +24,25 @@ const useScrollSnap = ({
   threshold?: number
 }) => {
   useEffect(() => {
+    if (!scrollElement) return
+    // Measured on scroll, not on growth: a reply that arrives whole can be
+    // taller than the threshold, so measuring after it lands never snaps.
+    let atBottom = distanceFromBottom(scrollElement) < threshold
+    const onScroll = () => {
+      atBottom = distanceFromBottom(scrollElement) < threshold
+    }
     const onGrow = () => {
-      if (!scrollElement) return
-      if (distanceFromBottom(scrollElement) < threshold) {
-        scrollToBottom(scrollElement)
-      }
+      if (atBottom) scrollToBottom(scrollElement)
     }
     onGrow()
+    scrollElement.addEventListener("scroll", onScroll)
     const resizeObserver = new ResizeObserver(onGrow)
 
     if (contentElement) {
       resizeObserver.observe(contentElement)
     }
     return () => {
+      scrollElement.removeEventListener("scroll", onScroll)
       resizeObserver.disconnect()
     }
   }, [scrollElement, contentElement, threshold])
