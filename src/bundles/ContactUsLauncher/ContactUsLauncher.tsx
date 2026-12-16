@@ -72,7 +72,9 @@ const COPY_KEYS = [
   "greeting",
 ] as const
 
-type WidgetCopy = Partial<Record<(typeof COPY_KEYS)[number], string>>
+type WidgetCopy = Partial<Record<(typeof COPY_KEYS)[number], string>> & {
+  hide_escalate_button?: true
+}
 
 const SUPPORT_AGENT_PATH = /\/http\/support_agent\/$/
 
@@ -161,6 +163,9 @@ const useWidgetCopy = (apiUrl: string | undefined): WidgetCopy => {
             strings[key] = value.trim()
           }
         })
+        if (fields.hide_escalate_button === true) {
+          strings.hide_escalate_button = true
+        }
         setFetched({ url: apiUrl, copy: strings })
       })
       .catch(() => {})
@@ -756,9 +761,14 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
             onTrackingEvent={onTrackingEvent}
             settings={cardSettings}
             transformBody={transformBody}
-            escalation={{
-              label: escalateLabel ?? copy.escalate_label ?? ESCALATE_LABEL,
-            }}
+            escalation={
+              copy.hide_escalate_button
+                ? undefined
+                : {
+                    label:
+                      escalateLabel ?? copy.escalate_label ?? ESCALATE_LABEL,
+                  }
+            }
             onEscalate={() => {
               escalating.current = true
             }}

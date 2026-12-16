@@ -138,7 +138,7 @@ const supportHandler = (startEscalated: boolean) =>
   })
 
 /** learn-ai's admin text; `{}` means every field is blank, so the built-in text shows. */
-const copyHandler = (copy: Record<string, string> = {}) =>
+const copyHandler = (copy: Record<string, unknown> = {}) =>
   http.get(COPY_API, () => HttpResponse.json(copy))
 
 const meta: Meta<typeof ContactUsLauncher> = {
@@ -245,6 +245,19 @@ export const AdminText: Story = {
           send_label: "Submit it",
           cancel_label: "Not now",
         }),
+      ],
+    },
+  },
+}
+
+/** The admin's "Hide escalate button" is on, so the chip never shows. */
+export const HiddenEscalateButton: Story = {
+  name: "Escalate button hidden by the admin",
+  parameters: {
+    msw: {
+      handlers: [
+        supportHandler(false),
+        copyHandler({ hide_escalate_button: true }),
       ],
     },
   },

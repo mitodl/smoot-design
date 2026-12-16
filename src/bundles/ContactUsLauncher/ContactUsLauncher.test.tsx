@@ -1373,7 +1373,7 @@ describe("text edited in learn-ai's admin", () => {
 
   afterEach(() => jest.restoreAllMocks())
 
-  const serveCopy = (copy: Record<string, string>, reply = REPLY) => {
+  const serveCopy = (copy: Record<string, unknown>, reply = REPLY) => {
     let served = false
     server.use(
       http.get(COPY_API, () => {
@@ -1918,4 +1918,31 @@ describe("text edited in learn-ai's admin", () => {
       await screen.findByRole("button", { name: "Talk to a person" }),
     ).toBeInTheDocument()
   })
+
+  test("the admin can hide the escalation chip", async () => {
+    serveCopy({ launcher_label: "Need help?", hide_escalate_button: true })
+    renderWithCopy()
+
+    await openWith("Need help?")
+    await sendMessage("my video will not play")
+    await screen.findAllByText(/good email/)
+
+    expect(
+      screen.queryByRole("button", { name: "Contact the support team" }),
+    ).not.toBeInTheDocument()
+  })
+
+  test.each(["true", 1, false])(
+    "keeps the escalation chip unless the hide flag is exactly true (%p)",
+    async (hide) => {
+      serveCopy({ launcher_label: "Need help?", hide_escalate_button: hide })
+      renderWithCopy()
+
+      await openWith("Need help?")
+
+      expect(
+        await screen.findByRole("button", { name: "Contact the support team" }),
+      ).toBeInTheDocument()
+    },
+  )
 })
