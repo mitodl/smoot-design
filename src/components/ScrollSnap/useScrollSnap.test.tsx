@@ -86,6 +86,24 @@ test("doesn't scroll while the content is in a hidden panel", () => {
   expect(el.scrollTop).toBe(0)
 })
 
+test("ignores scrolls made while the content is in a hidden panel", () => {
+  // Scrolling the Summary tab up must not count as the reader scrolling up
+  // the hidden chat behind it.
+  const panel = document.createElement("div")
+  const content = document.createElement("div")
+  panel.appendChild(content)
+  const el = setup(content)
+
+  panel.hidden = true
+  el.scrollTop = 0
+  fireEvent.scroll(el)
+  panel.hidden = false
+  setScrollHeight(el, 1400)
+  grow()
+
+  expect(el.scrollTop).toBe(900)
+})
+
 test("leaves a reader who scrolled up where they are", () => {
   const el = setup()
 

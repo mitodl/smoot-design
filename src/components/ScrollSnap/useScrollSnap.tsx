@@ -32,6 +32,8 @@ const useScrollSnap = ({
     // so it is measured against the height onGrow last saw.
     let seenHeight = scrollElement.scrollHeight
     const onScroll = () => {
+      // While hidden, the scroll element shows another panel's content.
+      if (contentElement?.closest("[hidden]")) return
       const height = Math.min(scrollElement.scrollHeight, seenHeight)
       atBottom =
         height - scrollElement.clientHeight - scrollElement.scrollTop <
