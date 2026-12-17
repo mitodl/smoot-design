@@ -1373,7 +1373,7 @@ describe("text edited in learn-ai's admin", () => {
 
   afterEach(() => jest.restoreAllMocks())
 
-  const serveCopy = (copy: Record<string, string>, reply = REPLY) => {
+  const serveCopy = (copy: Record<string, unknown>, reply = REPLY) => {
     let served = false
     server.use(
       http.get(COPY_API, () => {
@@ -1506,7 +1506,7 @@ describe("text edited in learn-ai's admin", () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  const holdCopy = (copy: Record<string, string>) => {
+  const holdCopy = (copy: Record<string, unknown>) => {
     let release = () => {}
     const held = new Promise<void>((resolve) => {
       release = resolve
@@ -1918,4 +1918,65 @@ describe("text edited in learn-ai's admin", () => {
       await screen.findByRole("button", { name: "Talk to a person" }),
     ).toBeInTheDocument()
   })
+
+  test("the admin can hide the escalation chip", async () => {
+    serveCopy({ launcher_label: "Need help?", hide_escalate_button: true })
+    renderWithCopy()
+
+    await openWith("Need help?")
+    expect(
+      screen.queryByRole("button", { name: "Contact the support team" }),
+    ).not.toBeInTheDocument()
+    await sendMessage("my video will not play")
+    await screen.findAllByText(/good email/)
+
+    expect(
+      screen.queryByRole("button", { name: "Contact the support team" }),
+    ).not.toBeInTheDocument()
+  })
+
+  test("a host's escalateLabel doesn't bring back a chip the admin hid", async () => {
+    serveCopy({ launcher_label: "Need help?", hide_escalate_button: true })
+    renderWithCopy({ escalateLabel: "Host escalate" })
+
+    await openWith("Need help?")
+
+    expect(
+      screen.queryByRole("button", { name: "Host escalate" }),
+    ).not.toBeInTheDocument()
+  })
+
+  test("a hide flag that lands while the chip has focus moves focus to the composer", async () => {
+    // Otherwise focus falls to <body> and a keyboard learner loses their place
+    // in the card (WCAG 2.4.3).
+    const release = holdCopy({ hide_escalate_button: true })
+    renderWithCopy()
+
+    await openWith("Help")
+    screen.getByRole("button", { name: "Contact the support team" }).focus()
+    await release()
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Contact the support team" }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(
+      screen.getByRole("textbox", { name: "Describe what you need" }),
+    ).toHaveFocus()
+  })
+
+  test.each(["true", 1, false])(
+    "keeps the escalation chip unless the hide flag is exactly true (%p)",
+    async (hide) => {
+      serveCopy({ launcher_label: "Need help?", hide_escalate_button: hide })
+      renderWithCopy()
+
+      await openWith("Need help?")
+
+      expect(
+        await screen.findByRole("button", { name: "Contact the support team" }),
+      ).toBeInTheDocument()
+    },
+  )
 })
