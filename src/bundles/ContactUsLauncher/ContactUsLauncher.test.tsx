@@ -29,6 +29,8 @@ global.ResizeObserver = MockResizeObserver
 
 const TEST_API = "http://localhost:4567/support"
 const PAGE_URL = "https://learn.mit.edu/courses/18.01/week-3"
+// Whatever this machine's zone is, so the exact bodies below hold anywhere.
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const REPLY = "Thanks, what's a good email?"
 
 const server = setupServer(
@@ -494,6 +496,7 @@ test("defaults the page URL to the current page when the host sends none", async
     expect.objectContaining({
       body: JSON.stringify({
         page_url: window.location.href,
+        time_zone: TIME_ZONE,
         message: "my video will not play",
         clear_history: true,
         send_label: "Send request",
@@ -501,6 +504,59 @@ test("defaults the page URL to the current page when the host sends none", async
       }),
     }),
   )
+})
+
+describe("the browser's time zone", () => {
+  afterEach(() => jest.restoreAllMocks())
+
+  const reportTimeZone = (timeZone: string | undefined) => {
+    const real = Intl.DateTimeFormat().resolvedOptions()
+    jest
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({
+        ...real,
+        timeZone,
+      } as Intl.ResolvedDateTimeFormatOptions)
+  }
+
+  test("sends the browser's time zone, read at send time", async () => {
+    const mockFetch = jest.spyOn(window, "fetch")
+    renderLauncher()
+
+    await openCard()
+    // Set after the card opens, or this also passes when the zone is read at mount.
+    reportTimeZone("Asia/Kolkata")
+    await sendMessage("my video will not play")
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      TEST_API,
+      expect.objectContaining({
+        body: JSON.stringify({
+          page_url: PAGE_URL,
+          time_zone: "Asia/Kolkata",
+          message: "my video will not play",
+          clear_history: true,
+          send_label: "Send request",
+          cancel_label: "Cancel",
+        }),
+      }),
+    )
+  })
+
+  test("leaves the time zone out when the browser reports none", async () => {
+    const mockFetch = jest.spyOn(window, "fetch")
+    // Not undefined: JSON.stringify drops that key on its own.
+    reportTimeZone("")
+    renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+
+    const calls = mockFetch.mock.calls
+    const body = JSON.parse(String(calls[calls.length - 1][1]?.body))
+    expect(body).not.toHaveProperty("time_zone")
+    expect(body.message).toBe("my video will not play")
+  })
 })
 
 test("reads the page URL at send time, not at mount", async () => {
@@ -521,6 +577,7 @@ test("reads the page URL at send time, not at mount", async () => {
     expect.objectContaining({
       body: JSON.stringify({
         page_url: window.location.href,
+        time_zone: TIME_ZONE,
         message: "my video will not play",
         clear_history: true,
         send_label: "Send request",
@@ -891,6 +948,7 @@ test("posts the learn-ai request shape, not the raw messages array", async () =>
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "my video will not play",
         clear_history: true,
         send_label: "Send request",
@@ -918,6 +976,7 @@ test("only the first message of a session clears history", async () => {
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "it buffers forever",
         clear_history: false,
         send_label: "Send request",
@@ -949,6 +1008,7 @@ test("a reopened card starts a fresh thread", async () => {
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "my certificate has not arrived",
         clear_history: true,
         send_label: "Send request",
@@ -975,6 +1035,7 @@ test("a press on the escalation offer marks that turn and sends its own words", 
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "Contact the support team",
         clear_history: false,
         send_label: "Send request",
@@ -1004,6 +1065,7 @@ test("the turn after a press is an ordinary one", async () => {
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "me@example.com",
         clear_history: false,
         send_label: "Send request",
@@ -1031,6 +1093,7 @@ test("a press straight from the greeting starts the thread as an escalation", as
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "Contact the support team",
         clear_history: true,
         send_label: "Send request",
@@ -1095,6 +1158,7 @@ test("a retry after a failed send continues the same thread", async () => {
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "my video will not play",
         clear_history: false,
         send_label: "Send request",
@@ -1138,6 +1202,7 @@ test("a Send request press sends confirm on that request only", async () => {
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "Send request",
         clear_history: false,
         send_label: "Send request",
@@ -1155,6 +1220,7 @@ test("a Send request press sends confirm on that request only", async () => {
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "it also happens on week 4",
         clear_history: false,
         send_label: "Send request",
@@ -1176,6 +1242,7 @@ test("a Cancel press sends cancel and the word learn-ai cancels on, without conf
     expect.objectContaining({
       body: JSON.stringify({
         page_url: PAGE_URL,
+        time_zone: TIME_ZONE,
         message: "Cancel",
         clear_history: false,
         send_label: "Send request",
@@ -1582,6 +1649,7 @@ describe("text edited in learn-ai's admin", () => {
       expect.objectContaining({
         body: JSON.stringify({
           page_url: PAGE_URL,
+          time_zone: TIME_ZONE,
           message: "Send request",
           clear_history: false,
           send_label: "Go ahead",
@@ -1608,6 +1676,7 @@ describe("text edited in learn-ai's admin", () => {
       expect.objectContaining({
         body: JSON.stringify({
           page_url: PAGE_URL,
+          time_zone: TIME_ZONE,
           message: "Cancel",
           clear_history: false,
           send_label: "Send request",
@@ -1633,6 +1702,7 @@ describe("text edited in learn-ai's admin", () => {
       expect.objectContaining({
         body: JSON.stringify({
           page_url: PAGE_URL,
+          time_zone: TIME_ZONE,
           message: "it also happens on week 4",
           clear_history: false,
           send_label: "Send request",
@@ -1666,6 +1736,7 @@ describe("text edited in learn-ai's admin", () => {
       expect.objectContaining({
         body: JSON.stringify({
           page_url: PAGE_URL,
+          time_zone: TIME_ZONE,
           message: "Send request",
           clear_history: false,
           send_label: "Go ahead",
@@ -1738,6 +1809,7 @@ describe("text edited in learn-ai's admin", () => {
       expect.objectContaining({
         body: JSON.stringify({
           page_url: PAGE_URL,
+          time_zone: TIME_ZONE,
           message: "Contact the support team",
           clear_history: false,
           send_label: "Send request",
