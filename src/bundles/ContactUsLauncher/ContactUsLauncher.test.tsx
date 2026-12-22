@@ -545,7 +545,7 @@ describe("the browser's time zone", () => {
 
   test("leaves the time zone out when the browser reports none", async () => {
     const mockFetch = jest.spyOn(window, "fetch")
-    // Not undefined: JSON.stringify drops that key on its own.
+    // Not undefined: JSON.stringify would drop that key even without the guard.
     reportTimeZone("")
     renderLauncher()
 
