@@ -464,10 +464,12 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
         message = ESCALATE_LABEL
       }
       filing.current = confirm
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
       return {
         // Read at send, not at mount: a host that routes client-side changes the
         // URL under a card that init() only ever renders once.
         page_url: hostPageUrl ?? window.location.href,
+        ...(timeZone && { time_zone: timeZone }),
         message,
         clear_history: clearHistory,
         // learn-ai prefers a signed-in session and the thread's own address.
