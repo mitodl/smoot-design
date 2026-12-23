@@ -64,7 +64,7 @@ const sendMessage = async (text: string) => {
 }
 
 const openCard = async () => {
-  await user.click(screen.getByRole("button", { name: "Help" }))
+  await user.click(screen.getByRole("button", { name: "AskTIM Support" }))
   return screen.findByRole("dialog", { name: "AskTIM" })
 }
 
@@ -115,21 +115,25 @@ const mobileStyle = (element: HTMLElement) => {
 test("renders a labelled launcher button and no card until clicked", () => {
   renderLauncher()
 
-  expect(screen.getByRole("button", { name: "Help" })).toBeInTheDocument()
+  expect(
+    screen.getByRole("button", { name: "AskTIM Support" }),
+  ).toBeInTheDocument()
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 
 test("the launcher button is icon-only, named by its label rather than visible text", () => {
   renderLauncher({ showLabel: false })
 
-  const launcher = screen.getByRole("button", { name: "Help" })
-  expect(launcher).not.toHaveTextContent("Help")
+  const launcher = screen.getByRole("button", { name: "AskTIM Support" })
+  expect(launcher).not.toHaveTextContent("AskTIM Support")
 })
 
 test("shows the label next to the icon by default", () => {
   renderLauncher()
 
-  expect(screen.getByRole("button", { name: "Help" })).toHaveTextContent("Help")
+  expect(
+    screen.getByRole("button", { name: "AskTIM Support" }),
+  ).toHaveTextContent("AskTIM Support")
 })
 
 test("opens the card when the launcher is clicked", async () => {
@@ -141,7 +145,7 @@ test("opens the card when the launcher is clicked", async () => {
 })
 
 test("brands the card as AskTIM rather than repeating the launcher label", async () => {
-  // The pill outside says "Help"; the bot answering inside is AskTIM.
+  // The pill outside says "AskTIM Support"; the bot answering inside is AskTIM.
   renderLauncher()
 
   const card = await openCard()
@@ -214,8 +218,8 @@ test("opens as a card anchored in the corner, not a full-height drawer", async (
   expect(style.position).toBe("fixed")
   expect(style.bottom).toBe("24px")
   expect(style.right).toBe("24px")
-  expect(style.width).toBe("400px")
-  expect(style.height).toBe("560px")
+  expect(style.width).toBe("560px")
+  expect(style.height).toBe("720px")
 })
 
 test("the full-screen mobile card sits above fixed host chrome", async () => {
@@ -340,7 +344,7 @@ test("returns focus to the launcher when the full-screen card closes", async () 
   await openCard()
   await closeCard()
 
-  expect(screen.getByRole("button", { name: "Help" })).toHaveFocus()
+  expect(screen.getByRole("button", { name: "AskTIM Support" })).toHaveFocus()
 })
 
 test("applies the modal semantics when the viewport shrinks past the breakpoint", async () => {
@@ -379,7 +383,7 @@ test("scrolls the card body once the conversation outgrows the card", async () =
 
   // AiDrawer hands this element to AiChat as its scrollElement, which switches
   // the chat's own messages container to overflow:visible. The card is a fixed
-  // 560px with overflow:hidden, so unless this element scrolls, anything past
+  // 720px with overflow:hidden, so unless this element scrolls, anything past
   // the fold is clipped with no scrollbar and no way to reach it.
   expect(getComputedStyle(screen.getByRole("region")).overflowY).toBe("auto")
 })
@@ -387,7 +391,7 @@ test("scrolls the card body once the conversation outgrows the card", async () =
 test("hides the launcher while the card covers it", async () => {
   renderLauncher()
 
-  const launcher = screen.getByRole("button", { name: "Help" })
+  const launcher = screen.getByRole("button", { name: "AskTIM Support" })
   await openCard()
 
   expect(getComputedStyle(launcher).visibility).toBe("hidden")
@@ -826,7 +830,7 @@ test("returns focus to the launcher when the card closes", async () => {
   await openCard()
   await user.click(screen.getByRole("button", { name: "Close" }))
 
-  expect(screen.getByRole("button", { name: "Help" })).toHaveFocus()
+  expect(screen.getByRole("button", { name: "AskTIM Support" })).toHaveFocus()
 })
 
 test.each([
@@ -841,7 +845,7 @@ test.each([
     renderLauncher({ showLabel })
 
     await user.tab()
-    expect(screen.getByRole("button", { name: "Help" })).toHaveFocus()
+    expect(screen.getByRole("button", { name: "AskTIM Support" })).toHaveFocus()
     await user.keyboard("{Enter}")
 
     const heading = within(await screen.findByRole("dialog")).getByRole(
@@ -872,7 +876,7 @@ test("accepts a custom label", () => {
 test("the launcher is fixed-positioned so it floats over page content", () => {
   renderLauncher()
 
-  const button = screen.getByRole("button", { name: "Help" })
+  const button = screen.getByRole("button", { name: "AskTIM Support" })
   expect(getComputedStyle(button).position).toBe("fixed")
 })
 
@@ -1492,7 +1496,7 @@ describe("text edited in learn-ai's admin", () => {
     renderWithCopy()
     await waitFor(() => expect(served).toBe(true))
 
-    const card = await openWith("Help")
+    const card = await openWith("AskTIM Support")
 
     expect(transcript(card)).toHaveTextContent(/Tell us what's on your mind/)
   })
@@ -1529,7 +1533,7 @@ describe("text edited in learn-ai's admin", () => {
     })
     renderWithCopy()
 
-    const card = await openWith("Help")
+    const card = await openWith("AskTIM Support")
     await release()
 
     await waitFor(() =>
@@ -1545,7 +1549,7 @@ describe("text edited in learn-ai's admin", () => {
     const release = holdCopy({ greeting: "From the admin." })
     renderWithCopy()
 
-    const card = await openWith("Help")
+    const card = await openWith("AskTIM Support")
     await sendMessage("my video will not play")
     await waitFor(() => expect(card).toHaveTextContent(REPLY))
     await release()
@@ -1649,7 +1653,7 @@ describe("text edited in learn-ai's admin", () => {
     const mockFetch = jest.spyOn(window, "fetch")
     renderWithCopy()
 
-    await reachTheReviewWith("Help")
+    await reachTheReviewWith("AskTIM Support")
     await screen.findByRole("button", { name: "Send request" })
     await release()
 
@@ -1682,7 +1686,7 @@ describe("text edited in learn-ai's admin", () => {
     server.use(http.post(SUPPORT_API, () => HttpResponse.text(AWAITING_SEND)))
     renderWithCopy()
 
-    await reachTheReviewWith("Help")
+    await reachTheReviewWith("AskTIM Support")
     await screen.findByRole("button", { name: "Send request" })
     await release()
     server.use(
@@ -1839,7 +1843,7 @@ describe("text edited in learn-ai's admin", () => {
     )
 
     expect(
-      await screen.findByRole("button", { name: "Help" }),
+      await screen.findByRole("button", { name: "AskTIM Support" }),
     ).toBeInTheDocument()
   })
 
@@ -1870,7 +1874,7 @@ describe("text edited in learn-ai's admin", () => {
     const release = holdCopy({ escalate_label: "Talk to a person" })
     renderWithCopy()
 
-    await openWith("Help")
+    await openWith("AskTIM Support")
     await release()
     await sendMessage("my video will not play")
 
@@ -1902,7 +1906,9 @@ describe("text edited in learn-ai's admin", () => {
       { wrapper: ThemeProvider },
     )
 
-    expect(screen.getByRole("button", { name: "Help" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "AskTIM Support" }),
+    ).toBeInTheDocument()
   })
 
   test("names the escalation chip with the admin's label", async () => {
@@ -1952,7 +1958,7 @@ describe("text edited in learn-ai's admin", () => {
     const release = holdCopy({ hide_escalate_button: true })
     renderWithCopy()
 
-    await openWith("Help")
+    await openWith("AskTIM Support")
     screen.getByRole("button", { name: "Contact the support team" }).focus()
     await release()
 
