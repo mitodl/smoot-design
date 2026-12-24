@@ -151,6 +151,17 @@ describe("AiChat", () => {
     ).toBeInTheDocument()
   })
 
+  test("starts the input with initialInput, and sends it like typed text", async () => {
+    setup({ initialInput: "my video stops at 3:41" })
+
+    const input = screen.getByRole("textbox", { name: "Type a message..." })
+    expect(input).toHaveValue("my video stops at 3:41")
+    await user.click(screen.getByRole("button", { name: "Send" }))
+
+    const messages = await whenCount(getMessages, 3)
+    expect(messages[1]).toHaveTextContent("my video stops at 3:41")
+  })
+
   test("Clicking conversation starters and sending chats", async () => {
     const { initialMessages, conversationStarters, onSubmit } = setup()
 

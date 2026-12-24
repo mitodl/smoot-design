@@ -65,6 +65,7 @@ const AiChatContext = createContext<AiChatContextResult | null>(null)
  */
 const AiChatProvider: React.FC<AiChatContextProps> = ({
   initialMessages: _initialMessages,
+  initialInput,
   requestOpts,
   chatId,
   parseContent,
@@ -105,6 +106,7 @@ const AiChatProvider: React.FC<AiChatContextProps> = ({
     },
     onError: (error) => requestOpts.onError?.(error),
     initialMessages,
+    initialInput,
     id: chatId,
   })
 

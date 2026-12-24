@@ -47,6 +47,7 @@ type AiDrawerSettings = {
     chatId?: AiChatProps["chatId"]
     conversationStarters?: AiChatProps["conversationStarters"]
     initialMessages?: AiChatProps["initialMessages"]
+    initialInput?: AiChatProps["initialInput"]
     apiUrl: AiChatProps["requestOpts"]["apiUrl"]
     requestBody?: Record<string, unknown>
     entryScreenEnabled?: AiChatProps["entryScreenEnabled"]
@@ -419,6 +420,7 @@ const ChatComponent = ({
       onEscalate={onEscalate}
       messageActions={messageActions}
       initialMessages={initialMessages}
+      initialInput={settings.initialInput}
       scrollElement={scrollElement}
       entryScreenEnabled={entryScreenEnabled}
       entryScreenTitle={entryScreenTitle}
