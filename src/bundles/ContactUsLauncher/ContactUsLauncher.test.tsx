@@ -220,6 +220,7 @@ test("opens as a card anchored in the corner, not a full-height drawer", async (
   expect(style.right).toBe("24px")
   expect(style.width).toBe("560px")
   expect(style.height).toBe("720px")
+  expect(style.maxHeight).toBe("calc(100vh - 2 * 24px - 72px)")
 })
 
 test("the full-screen mobile card sits above fixed host chrome", async () => {

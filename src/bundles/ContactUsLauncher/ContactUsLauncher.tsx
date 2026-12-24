@@ -280,7 +280,8 @@ const PopoverCard = styled.div(({ theme }) => ({
   right: CARD_INSET,
   width: "560px",
   height: "720px",
-  maxHeight: `calc(100vh - 2 * ${CARD_INSET})`,
+  // 72px keeps the card clear of a host's fixed header, such as mit-learn's.
+  maxHeight: `calc(100vh - 2 * ${CARD_INSET} - 72px)`,
   display: "flex",
   flexDirection: "column",
   overflow: "hidden",
