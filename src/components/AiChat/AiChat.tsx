@@ -843,6 +843,7 @@ const AiChatDisplay: FC<AiChatDisplayProps> = ({
 const AiChat: FC<AiChatProps> = ({
   requestOpts,
   initialMessages,
+  initialInput,
   chatId,
   parseContent,
   ...displayProps
@@ -852,6 +853,7 @@ const AiChat: FC<AiChatProps> = ({
       requestOpts={requestOpts}
       chatId={chatId}
       initialMessages={initialMessages}
+      initialInput={initialInput}
       parseContent={parseContent}
     >
       <AiChatDisplay {...displayProps} />

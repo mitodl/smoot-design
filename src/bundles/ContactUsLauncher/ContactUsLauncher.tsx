@@ -174,6 +174,90 @@ const useWidgetCopy = (apiUrl: string | undefined): WidgetCopy => {
   return fetched && fetched.url === apiUrl ? fetched.copy : NO_COPY
 }
 
+/**
+ * An open card is kept in sessionStorage so it is still open on the next page:
+ * the MFEs are separate apps on one host, and moving between them is a full page
+ * load. Per tab, so a new tab still starts a new request (a tab the browser
+ * duplicates copies it). Removed when the learner closes the card.
+ */
+type SavedCard = {
+  v: 1
+  // Another learner in the same tab must not see this one's transcript, which
+  // can hold their records. Signed-out learners all look alike, so their
+  // cards are not saved.
+  owner: string
+  savedAt: number
+  messages: { role: "user" | "assistant"; content: string }[]
+  openingStart?: number
+  filed?: boolean
+  historyCleared?: boolean
+  sentLabels?: { send: string; cancel: string }
+  draft?: string
+}
+
+// Runs from the last page the card was open on, so it only ends a card left
+// behind for a long detour, never one still on screen.
+const SAVED_CARD_TTL_MS = 30 * 60 * 1000
+
+const savedCardKey = (apiUrl: string | undefined) =>
+  `contact-us-launcher:${apiUrl ?? ""}`
+
+// Storage can be blocked or full; the card must work without it.
+const forgetSavedCard = (key: string) => {
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    // Nothing saved to remove.
+  }
+}
+
+const writeSavedCard = (key: string, card: SavedCard) => {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(card))
+  } catch {
+    // The card works for this page; it just won't follow to the next.
+  }
+}
+
+const readSavedAt = (key: string): unknown => {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? "null")?.savedAt
+  } catch {
+    return undefined
+  }
+}
+
+const isSavedMessage = (message: unknown) => {
+  const { role, content } = (message ?? {}) as Record<string, unknown>
+  return (
+    (role === "user" || role === "assistant") && typeof content === "string"
+  )
+}
+
+const readSavedCard = (key: string, owner: string): SavedCard | null => {
+  try {
+    const raw = sessionStorage.getItem(key)
+    if (raw === null) {
+      return null
+    }
+    const saved = JSON.parse(raw)
+    if (
+      saved?.v === 1 &&
+      saved.owner === owner &&
+      typeof saved.savedAt === "number" &&
+      Date.now() - saved.savedAt < SAVED_CARD_TTL_MS &&
+      Array.isArray(saved.messages) &&
+      saved.messages.every(isSavedMessage)
+    ) {
+      return saved
+    }
+  } catch {
+    // Unreadable: forget it below.
+  }
+  forgetSavedCard(key)
+  return null
+}
+
 const CONFIRM_CLOSE_TEXT = "Your request hasn't been sent yet. Close anyway?"
 
 // Nothing else on the way in says what this card does.
@@ -344,18 +428,6 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     noSsr: true,
   })
 
-  // Opening hides the launcher and moves focus to the card's heading, whose
-  // outline AiDrawer suppresses unless openedViaKeyboard is set, so a keyboard
-  // open needs the ring back (WCAG 2.4.7). Enter and Space fire a click with
-  // detail 0; a pointer click reports 1 or more.
-  const onLauncherClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      setOpenedViaKeyboard(event.detail === 0)
-      setOpen(true)
-    },
-    [],
-  )
-
   const cardRef = useRef<HTMLDivElement>(null)
   const launcherRef = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)
@@ -392,6 +464,84 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     send: string
     cancel: string
   }>()
+
+  const storageKey = savedCardKey(settings.chat?.apiUrl)
+  const requester = settings.chat?.requestBody
+  const owner = String(requester?.user_username ?? requester?.user_email ?? "")
+  // Kept whole so each write only has to name the fields it changes.
+  const savedCard = useRef<SavedCard | null>(null)
+  // A reply can finish after the host unmounted this launcher. It is still
+  // saved unless something has changed the saved card since: a newer launcher
+  // saved over it, or the learner closed it there.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const saveCard = useCallback(
+    (changes: Partial<SavedCard>) => {
+      if (
+        !owner ||
+        (!mounted.current &&
+          readSavedAt(storageKey) !== savedCard.current?.savedAt)
+      ) {
+        return
+      }
+      savedCard.current = {
+        messages: [],
+        ...savedCard.current,
+        ...changes,
+        v: 1,
+        owner,
+        savedAt: Date.now(),
+      }
+      writeSavedCard(storageKey, savedCard.current)
+    },
+    [storageKey, owner],
+  )
+  // Its transcript and draft seed the card it reopens, and only that one.
+  const [restoredCard, setRestoredCard] = useState<SavedCard | null>(null)
+  // The last send's reply never reached the saved card. learn-ai may have
+  // applied that turn, so the review on screen may be stale until a reply.
+  const [unanswered, setUnanswered] = useState(false)
+  const restoreChecked = useRef(false)
+  // After mount rather than in the first render: a server render can't read
+  // storage, so the markup it sent is a closed card.
+  useEffect(() => {
+    if (restoreChecked.current) {
+      return
+    }
+    restoreChecked.current = true
+    const saved = readSavedCard(storageKey, owner)
+    if (!saved) {
+      return
+    }
+    savedCard.current = saved
+    conversationStarted.current = saved.messages.some((m) => m.role === "user")
+    historyCleared.current = saved.historyCleared ?? false
+    filed.current = saved.filed ?? false
+    openingStart.current = saved.openingStart ?? 0
+    setSentLabels(saved.sentLabels)
+    setRestoredCard(saved)
+    setUnanswered(saved.messages[saved.messages.length - 1]?.role === "user")
+    setOpen(true)
+  }, [storageKey, owner])
+
+  // Opening hides the launcher and moves focus to the card's heading, whose
+  // outline AiDrawer suppresses unless openedViaKeyboard is set, so a keyboard
+  // open needs the ring back (WCAG 2.4.7). Enter and Space fire a click with
+  // detail 0; a pointer click reports 1 or more.
+  const onLauncherClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      setOpenedViaKeyboard(event.detail === 0)
+      setOpen(true)
+      savedCard.current = null
+      saveCard({})
+    },
+    [saveCard],
+  )
 
   /**
    * learn-ai's ChatRequestSerializer takes a single `message`, so the Vercel
@@ -464,6 +614,15 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
         message = ESCALATE_LABEL
       }
       filing.current = confirm
+      saveCard({
+        messages: messages.flatMap(({ role, content }) =>
+          role === "user" || role === "assistant" ? [{ role, content }] : [],
+        ),
+        openingStart: openingStart.current,
+        filed: false,
+        historyCleared: true,
+        draft: undefined,
+      })
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
       return {
         // Read at send, not at mount: a host that routes client-side changes the
@@ -483,7 +642,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
         ...(cancel && { cancel: true }),
       }
     },
-    [hostPageUrl],
+    [hostPageUrl, saveCard],
   )
 
   // The entry screen has room for a heading and nothing else, so the greeting
@@ -502,17 +661,24 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
           : GREETING,
         placeholder: copy.placeholder ?? INPUT_PLACEHOLDER,
         ...settings.chat,
+        // The conversation the learner had on the last page beats any greeting.
+        ...(restoredCard && restoredCard.messages.length > 0
+          ? { initialMessages: restoredCard.messages }
+          : {}),
+        ...(restoredCard?.draft ? { initialInput: restoredCard.draft } : {}),
       },
     }),
-    [settings, copy],
+    [settings, copy, restoredCard],
   )
 
-  const hasDraft = useCallback(() => {
-    const field = cardRef.current?.querySelector<HTMLTextAreaElement>(
-      "textarea, input[type='text']",
-    )
-    return Boolean(field?.value.trim())
-  }, [])
+  const readDraft = useCallback(
+    () =>
+      cardRef.current?.querySelector<HTMLTextAreaElement>(
+        "textarea, input[type='text']",
+      )?.value ?? "",
+    [],
+  )
+  const hasDraft = useCallback(() => Boolean(readDraft().trim()), [readDraft])
 
   // Close button and Escape: a request that was started but not filed asks
   // first, since closing wipes it and nothing reaches support.
@@ -542,12 +708,20 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       if (event.type === TrackingEventType.Response) {
         filing.current = false
         setSentLabels(pendingLabels.current)
-        filed.current = Boolean(
-          extractCommentsData(String(event.data?.value ?? ""))?.filed,
-        )
+        setUnanswered(false)
+        const reply = String(event.data?.value ?? "")
+        filed.current = Boolean(extractCommentsData(reply)?.filed)
+        saveCard({
+          messages: [
+            ...(savedCard.current?.messages ?? []),
+            { role: "assistant", content: reply },
+          ],
+          filed: filed.current,
+          sentLabels: pendingLabels.current,
+        })
       }
     }
-  }, [open])
+  }, [open, saveCard])
 
   const keepChatting = useCallback(() => {
     // An inert element can't take focus, so lift it before focusing.
@@ -593,27 +767,11 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     return () => body.removeAttribute("inert")
   }, [confirmingClose])
 
-  // The desktop card is non-modal, so there is no backdrop to catch these.
+  // No click outside closes the card: a click on the host page is often its own
+  // navigation, and the card stays until the learner closes it.
   useEffect(() => {
     if (!open) {
       return
-    }
-    const onPointerDown = (event: MouseEvent) => {
-      // Once there is a support request in progress, a stray click must not
-      // throw it away. A half-typed description counts: it only lives in the
-      // card's state, so closing loses it just as surely as losing a sent one.
-      if (conversationStarted.current || hasDraft()) {
-        return
-      }
-      const target = event.target as Node
-      if (cardRef.current?.contains(target)) {
-        return
-      }
-      // The launcher's own click would otherwise close and immediately reopen.
-      if (launcherRef.current?.contains(target)) {
-        return
-      }
-      setOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Tab" && confirmingClose) {
@@ -643,10 +801,8 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       }
       requestClose()
     }
-    document.addEventListener("mousedown", onPointerDown)
     document.addEventListener("keydown", onKeyDown)
     return () => {
-      document.removeEventListener("mousedown", onPointerDown)
       document.removeEventListener("keydown", onKeyDown)
     }
   }, [
@@ -709,9 +865,42 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       filing.current = false
       cardSession.current += 1
       setConfirmingClose(false)
+      // Only the learner closing it ends the saved card; a host unmount keeps
+      // it for the next page.
+      forgetSavedCard(storageKey)
+      savedCard.current = null
+      setRestoredCard(null)
+      setUnanswered(false)
     }
     wasOpen.current = open
-  }, [open])
+  }, [open, storageKey])
+
+  // The draft is saved as it is typed, since a host can unmount the launcher
+  // with no page load. pagehide saves too, so leaving a page counts as activity
+  // for the expiry.
+  useEffect(() => {
+    const card = cardRef.current
+    if (!open || !card) {
+      return
+    }
+    const saveDraft = () => {
+      const draft = readDraft()
+      saveCard({ draft: draft.trim() ? draft : undefined })
+    }
+    // A page back from the back/forward cache holds an older card than the
+    // one a later page saved, so only the last page to save may save again.
+    const onPageHide = () => {
+      if (readSavedAt(storageKey) === savedCard.current?.savedAt) {
+        saveDraft()
+      }
+    }
+    card.addEventListener("input", saveDraft)
+    window.addEventListener("pagehide", onPageHide)
+    return () => {
+      card.removeEventListener("input", saveDraft)
+      window.removeEventListener("pagehide", onPageHide)
+    }
+  }, [open, readDraft, saveCard, storageKey])
 
   return (
     <>
@@ -753,12 +942,16 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
           <CardBody
             variant="slot"
             open
-            // On desktop the page behind stays usable, and the click-away guard
-            // above keeps a draft when the learner goes to it; trapping Tab
-            // would leave the keyboard no way across. Full screen needs no trap
+            // On desktop the page behind stays usable, and the card stays open
+            // when the learner goes to it; trapping Tab would leave the
+            // keyboard no way across. Full screen needs no trap
             // either, since the inert page behind already keeps Tab in the card.
             trapFocus={false}
             openedViaKeyboard={openedViaKeyboard}
+            // A restored card opens on page load, not on a click, and the
+            // learner may already be typing in the page. Full screen still
+            // takes focus: the page behind it is inert.
+            focusOnOpen={!restoredCard || fullScreen}
             onClose={requestClose}
             onTrackingEvent={onTrackingEvent}
             settings={cardSettings}
@@ -775,7 +968,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
               escalating.current = true
             }}
             messageActions={(message) =>
-              message.data?.awaiting_send
+              !unanswered && message.data?.awaiting_send
                 ? [
                     {
                       id: "send",

@@ -47,6 +47,7 @@ type AiDrawerSettings = {
     chatId?: AiChatProps["chatId"]
     conversationStarters?: AiChatProps["conversationStarters"]
     initialMessages?: AiChatProps["initialMessages"]
+    initialInput?: AiChatProps["initialInput"]
     apiUrl: AiChatProps["requestOpts"]["apiUrl"]
     requestBody?: Record<string, unknown>
     entryScreenEnabled?: AiChatProps["entryScreenEnabled"]
@@ -307,6 +308,13 @@ type AiDrawerProps = {
    * `open` boolean alone can't, since it never changes on a repeat open.
    */
   openNonce?: number
+  /**
+   * The "slot" variant focuses its heading when it opens. Set false when it
+   * opens without the learner asking, so focus stays where they had it.
+   *
+   * @default true
+   */
+  focusOnOpen?: boolean
   onClose?: () => void
   /**
    * "Return to block" skip link handler. When provided, a visually-hidden skip
@@ -419,6 +427,7 @@ const ChatComponent = ({
       onEscalate={onEscalate}
       messageActions={messageActions}
       initialMessages={initialMessages}
+      initialInput={settings.initialInput}
       scrollElement={scrollElement}
       entryScreenEnabled={entryScreenEnabled}
       entryScreenTitle={entryScreenTitle}
@@ -495,6 +504,7 @@ const AiDrawer: FC<AiDrawerProps> = ({
   open,
   openedViaKeyboard,
   openNonce,
+  focusOnOpen = true,
   onClose,
   onReturnToBlock,
   onTrackingEvent,
@@ -538,10 +548,10 @@ const AiDrawer: FC<AiDrawerProps> = ({
   // On slot open, focus the heading (the modal "drawer" variant self-manages).
   // openNonce is a dep so a repeat open re-focuses too (see the prop; WCAG 2.4.3).
   useEffect(() => {
-    if (open && variant === "slot") {
+    if (open && variant === "slot" && focusOnOpen) {
       headingRef.current?.focus()
     }
-  }, [open, variant, openNonce])
+  }, [open, variant, openNonce, focusOnOpen])
 
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null)
 

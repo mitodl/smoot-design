@@ -42,6 +42,8 @@ beforeAll(() => server.listen())
 afterEach(() => {
   server.resetHandlers()
   window.history.pushState({}, "", "/")
+  // An open card is saved here, and the next test would open on it.
+  sessionStorage.clear()
 })
 afterAll(() => server.close())
 
@@ -404,14 +406,15 @@ test("Escape closes the card", async () => {
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 
-test("a click outside closes the card", async () => {
-  // The card is non-modal, so there is no backdrop to catch this click.
+test("a click outside leaves an empty card open", async () => {
+  // A click on the host page is often its own navigation (a tab, the course
+  // outline), and the card stays until the learner closes it.
   renderLauncher()
 
   await openCard()
   await user.click(document.body)
 
-  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(screen.getByRole("dialog")).toBeInTheDocument()
 })
 
 test("a click outside leaves the card open once the learner has typed something", async () => {
@@ -2051,4 +2054,469 @@ describe("text edited in learn-ai's admin", () => {
       ).toBeInTheDocument()
     },
   )
+})
+
+describe("after a page load", () => {
+  // Moving between MFEs loads a new page: the launcher unmounts with the old
+  // page and the footer mounts a fresh one on the next.
+  const STORAGE_KEY = `contact-us-launcher:${TEST_API}`
+  const THIRTY_ONE_MINUTES = 31 * 60 * 1000
+
+  const asLearner = (username: string) => ({
+    settings: {
+      chat: {
+        ...SETTINGS.chat,
+        requestBody: { ...SETTINGS.chat.requestBody, user_username: username },
+      },
+    },
+  })
+
+  // Only a signed-in learner's card is saved, so these render as one.
+  const renderLauncher = (props: Record<string, unknown> = {}) =>
+    render(<ContactUsLauncher {...asLearner("learner1")} {...props} />, {
+      wrapper: ThemeProvider,
+    })
+
+  const loadNextPage = (
+    view: ReturnType<typeof render>,
+    props: Record<string, unknown> = {},
+  ) => {
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"))
+    })
+    view.unmount()
+    return renderLauncher(props)
+  }
+
+  test("a signed-out learner's card is not saved", async () => {
+    // Every signed-out learner looks the same, so the next one in this tab
+    // would get this one's conversation and email.
+    const signedOut = { settings: SETTINGS }
+    const view = renderLauncher(signedOut)
+
+    await openCard()
+    await sendMessage("my video will not play")
+    await screen.findAllByText(REPLY)
+    loadNextPage(view, signedOut)
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  const lastBody = (mockFetch: jest.SpyInstance) => {
+    const calls = mockFetch.mock.calls
+    return JSON.parse(String(calls[calls.length - 1][1]?.body))
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test("an open card is open again", async () => {
+    const view = renderLauncher()
+
+    await openCard()
+    loadNextPage(view)
+
+    expect(screen.getByRole("dialog", { name: "AskTIM" })).toBeInTheDocument()
+  })
+
+  test("a card the learner closed stays closed", async () => {
+    const view = renderLauncher()
+
+    await openCard()
+    await closeCard()
+    loadNextPage(view)
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  test("a card the host took down comes back on the next page", async () => {
+    // The footer unmounts the launcher on a course whose flag is off. That is
+    // not the learner closing it.
+    const view = renderLauncher()
+
+    await openCard()
+    view.unmount()
+    renderLauncher()
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+  })
+
+  test("the full-screen mobile card is open again", async () => {
+    setViewportWidth(MOBILE_WIDTH)
+    const view = renderLauncher()
+
+    await openCard()
+    loadNextPage(view)
+
+    expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true")
+  })
+
+  test("the conversation comes back", async () => {
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+    await screen.findAllByText(REPLY)
+    loadNextPage(view)
+
+    const card = screen.getByRole("dialog")
+    expect(
+      within(card).getAllByText("my video will not play"),
+    ).not.toHaveLength(0)
+    expect(within(card).getAllByText(REPLY)).not.toHaveLength(0)
+  })
+
+  test("the first send continues the same thread", async () => {
+    const mockFetch = jest.spyOn(window, "fetch")
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+    await screen.findAllByText(REPLY)
+    loadNextPage(view)
+    await sendMessage("it buffers forever")
+
+    expect(lastBody(mockFetch)).toMatchObject({
+      message: "it buffers forever",
+      clear_history: false,
+    })
+  })
+
+  test("a card with nothing sent still starts a new thread", async () => {
+    // The thread cookie may name last visit's ticketed thread.
+    const mockFetch = jest.spyOn(window, "fetch")
+    const view = renderLauncher()
+
+    await openCard()
+    loadNextPage(view)
+    await sendMessage("my certificate has not arrived")
+
+    expect(lastBody(mockFetch)).toMatchObject({ clear_history: true })
+  })
+
+  test("after a filed ticket, the next request gets a new thread and the reply-to", async () => {
+    const mockFetch = jest.spyOn(window, "fetch")
+    const view = renderLauncher()
+
+    await reachTheReview()
+    server.use(http.post(TEST_API, () => HttpResponse.text(FILED_WITH_EMAIL)))
+    await sendMessage("send")
+    await screen.findAllByText(/Your reference number is 912/)
+    loadNextPage(view)
+    await sendMessage("my certificate has not arrived")
+
+    expect(lastBody(mockFetch)).toMatchObject({
+      clear_history: true,
+      user_email: "typed@example.com",
+    })
+  })
+
+  test("a card left at the review still offers Send request, and it confirms", async () => {
+    const mockFetch = jest.spyOn(window, "fetch")
+    const view = renderLauncher()
+
+    await reachTheReview()
+    loadNextPage(view)
+    await user.click(
+      await screen.findByRole("button", { name: "Send request" }),
+    )
+
+    expect(lastBody(mockFetch)).toMatchObject({
+      message: "Send request",
+      clear_history: false,
+      confirm: true,
+    })
+  })
+
+  test("the unsent draft comes back in the text field", async () => {
+    const view = renderLauncher()
+
+    await openCard()
+    await user.click(
+      screen.getByRole("textbox", { name: "Describe what you need" }),
+    )
+    await user.paste("my video stops at 3:41")
+    loadNextPage(view)
+
+    expect(
+      screen.getByRole("textbox", { name: "Describe what you need" }),
+    ).toHaveValue("my video stops at 3:41")
+  })
+
+  test("the draft comes back after the host takes the launcher down", async () => {
+    // The footer unmounts it when a course's flag goes off: no pagehide.
+    const view = renderLauncher()
+
+    await openCard()
+    await user.click(
+      screen.getByRole("textbox", { name: "Describe what you need" }),
+    )
+    await user.paste("my video stops at 3:41")
+    view.unmount()
+    renderLauncher()
+
+    expect(
+      screen.getByRole("textbox", { name: "Describe what you need" }),
+    ).toHaveValue("my video stops at 3:41")
+  })
+
+  const reopenWithFocusOn = async (field: HTMLElement) => {
+    const view = renderLauncher()
+    await openCard()
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"))
+    })
+    view.unmount()
+    // The footer mounts the launcher late, after the learner may be typing.
+    field.focus()
+    renderLauncher()
+  }
+
+  test("a restored desktop card leaves focus where the learner had it", async () => {
+    const field = document.createElement("input")
+    hostElements.push(document.body.appendChild(field))
+
+    await reopenWithFocusOn(field)
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+    expect(field).toHaveFocus()
+  })
+
+  test("a restored full-screen card takes focus, since the page behind is inert", async () => {
+    setViewportWidth(MOBILE_WIDTH)
+    const field = document.createElement("input")
+    hostElements.push(document.body.appendChild(field))
+
+    await reopenWithFocusOn(field)
+
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
+      true,
+    )
+  })
+
+  test("a reply that came back as an error still shows the error after a page load", async () => {
+    server.use(
+      http.post(TEST_API, () =>
+        HttpResponse.text(
+          '<!-- {"error":{"message":"An error occurred"},"checkpoint_pk":1,"thread_id":"t"} -->',
+        ),
+      ),
+    )
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+    await screen.findByRole("alert")
+    loadNextPage(view)
+
+    expect(
+      within(screen.getByRole("dialog")).getByRole("alert"),
+    ).toHaveTextContent("Sorry, an error occurred. Please try again.")
+  })
+
+  test("a card restored after its reply never came shows no loading dots", async () => {
+    server.use(http.post(TEST_API, () => HttpResponse.error()))
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+    loadNextPage(view)
+
+    const card = screen.getByRole("dialog")
+    expect(card.querySelector("ellipse")).toBeNull()
+  })
+
+  test("a review restored before the reply to an edit came offers no Send request", async () => {
+    // learn-ai may have applied the edit, so the review on screen is stale.
+    const view = renderLauncher()
+
+    await reachTheReview()
+    server.use(http.post(TEST_API, () => HttpResponse.error()))
+    await sendMessage("it also happens on week 4")
+    loadNextPage(view)
+
+    expect(screen.queryByRole("button", { name: "Send request" })).toBeNull()
+  })
+
+  test("the review offers Send request again once a reply comes", async () => {
+    const view = renderLauncher()
+
+    await reachTheReview()
+    server.use(http.post(TEST_API, () => HttpResponse.error()))
+    await sendMessage("it also happens on week 4")
+    loadNextPage(view)
+    server.use(http.post(TEST_API, () => HttpResponse.text(AWAITING_SEND)))
+    await sendMessage("it also happens on week 4")
+
+    expect(
+      await screen.findByRole("button", { name: "Send request" }),
+    ).toBeInTheDocument()
+  })
+
+  test("a reply that lands after the host took the launcher down leaves a card closed since alone", async () => {
+    let release = () => {}
+    server.use(
+      http.post(TEST_API, async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return HttpResponse.text(REPLY)
+      }),
+    )
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+    view.unmount()
+    renderLauncher()
+    await closeCard()
+    await user.click(screen.getByRole("button", { name: "Close anyway" }))
+    await act(async () => {
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  test("a filed reply that lands after the host took the launcher down is kept", async () => {
+    // No newer launcher has saved since, so the next request must know the
+    // thread was filed and start a new one.
+    const mockFetch = jest.spyOn(window, "fetch")
+    const view = renderLauncher()
+
+    await reachTheReview()
+    let release = () => {}
+    server.use(
+      http.post(TEST_API, async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return HttpResponse.text(FILED)
+      }),
+    )
+    await user.click(screen.getByRole("button", { name: "Send request" }))
+    view.unmount()
+    await act(async () => {
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    server.use(http.post(TEST_API, () => HttpResponse.text(NEW_THREAD_REPLY)))
+    renderLauncher()
+    await sendMessage("my certificate has not arrived")
+
+    expect(lastBody(mockFetch)).toMatchObject({ clear_history: true })
+  })
+
+  test("a page back from the browser's cache does not write over a newer card", async () => {
+    // Page A stays in memory while page B files the ticket. Back shows A
+    // again, and leaving A must not put back the unfiled card.
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+    await screen.findAllByText(REPLY)
+    const fromPageB = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "{}")
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        ...fromPageB,
+        savedAt: fromPageB.savedAt + 1000,
+        messages: [
+          ...fromPageB.messages,
+          { role: "assistant", content: FILED },
+        ],
+        filed: true,
+      }),
+    )
+    loadNextPage(view)
+
+    expect(
+      within(screen.getByRole("dialog")).getAllByText(
+        /Your reference number is 912/,
+      ),
+    ).not.toHaveLength(0)
+  })
+
+  test("a card saved for another learner does not come back, and is forgotten", async () => {
+    // A shared computer: the transcript can hold the first learner's records.
+    let view = renderLauncher(asLearner("alice"))
+
+    await openCard()
+    view = loadNextPage(view, asLearner("bob"))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    loadNextPage(view, asLearner("alice"))
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  test("a card last saved over 30 minutes ago does not come back", async () => {
+    const view = renderLauncher()
+
+    await openCard()
+    const now = Date.now()
+    jest.spyOn(Date, "now").mockReturnValue(now + THIRTY_ONE_MINUTES)
+    view.unmount()
+    renderLauncher()
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  test("leaving a page counts as activity, so a long-open card still follows", async () => {
+    // The limit runs from the last page the card was open on, not from the
+    // moment it opened.
+    const view = renderLauncher()
+
+    await openCard()
+    const now = Date.now()
+    const clock = jest.spyOn(Date, "now")
+    clock.mockReturnValue(now + 3 * 60 * 60 * 1000)
+    loadNextPage(view)
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+  })
+
+  test.each([
+    ["unreadable JSON", "{not json"],
+    [
+      "an unknown version",
+      JSON.stringify({
+        v: 99,
+        owner: "learner1",
+        savedAt: Date.now(),
+        messages: [],
+      }),
+    ],
+  ])("a saved card with %s is ignored", (_, saved) => {
+    sessionStorage.setItem(STORAGE_KEY, saved)
+
+    renderLauncher()
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.getByRole("button", { name: "Help" })).toBeInTheDocument()
+  })
+
+  test("the card still opens and sends when storage refuses writes", async () => {
+    jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError")
+    })
+    renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+
+    expect(await screen.findAllByText(REPLY)).not.toHaveLength(0)
+  })
+
+  test("the launcher still renders when storage cannot be read", () => {
+    jest.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError")
+    })
+
+    renderLauncher()
+
+    expect(screen.getByRole("button", { name: "Help" })).toBeInTheDocument()
+  })
 })
