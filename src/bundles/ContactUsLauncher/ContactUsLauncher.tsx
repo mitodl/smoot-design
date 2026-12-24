@@ -218,6 +218,14 @@ const writeSavedCard = (key: string, card: SavedCard) => {
   }
 }
 
+const readSavedAt = (key: string): unknown => {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? "null")?.savedAt
+  } catch {
+    return undefined
+  }
+}
+
 const isSavedMessage = (message: unknown) => {
   const { role, content } = (message ?? {}) as Record<string, unknown>
   return (
@@ -843,19 +851,32 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     wasOpen.current = open
   }, [open, storageKey])
 
-  // A page load is how a learner moves between MFEs, and the draft is the one
-  // part of the card not saved as it changes.
+  // The draft is saved as it is typed, since a host can unmount the launcher
+  // with no page load. pagehide saves too, so leaving a page counts as activity
+  // for the expiry.
   useEffect(() => {
-    if (!open) {
+    const card = cardRef.current
+    if (!open || !card) {
       return
     }
-    const onPageHide = () => {
+    const saveDraft = () => {
       const draft = readDraft()
       saveCard({ draft: draft.trim() ? draft : undefined })
     }
+    // A page back from the back/forward cache holds an older card than the
+    // one a later page saved, so only the last page to save may save again.
+    const onPageHide = () => {
+      if (readSavedAt(storageKey) === savedCard.current?.savedAt) {
+        saveDraft()
+      }
+    }
+    card.addEventListener("input", saveDraft)
     window.addEventListener("pagehide", onPageHide)
-    return () => window.removeEventListener("pagehide", onPageHide)
-  }, [open, readDraft, saveCard])
+    return () => {
+      card.removeEventListener("input", saveDraft)
+      window.removeEventListener("pagehide", onPageHide)
+    }
+  }, [open, readDraft, saveCard, storageKey])
 
   return (
     <>

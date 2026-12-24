@@ -2224,6 +2224,53 @@ describe("after a page load", () => {
     ).toHaveValue("my video stops at 3:41")
   })
 
+  test("the draft comes back after the host takes the launcher down", async () => {
+    // The footer unmounts it when a course's flag goes off: no pagehide.
+    const view = renderLauncher()
+
+    await openCard()
+    await user.click(
+      screen.getByRole("textbox", { name: "Describe what you need" }),
+    )
+    await user.paste("my video stops at 3:41")
+    view.unmount()
+    renderLauncher()
+
+    expect(
+      screen.getByRole("textbox", { name: "Describe what you need" }),
+    ).toHaveValue("my video stops at 3:41")
+  })
+
+  test("a page back from the browser's cache does not write over a newer card", async () => {
+    // Page A stays in memory while page B files the ticket. Back shows A
+    // again, and leaving A must not put back the unfiled card.
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("my video will not play")
+    await screen.findAllByText(REPLY)
+    const fromPageB = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "{}")
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        ...fromPageB,
+        savedAt: fromPageB.savedAt + 1000,
+        messages: [
+          ...fromPageB.messages,
+          { role: "assistant", content: FILED },
+        ],
+        filed: true,
+      }),
+    )
+    loadNextPage(view)
+
+    expect(
+      within(screen.getByRole("dialog")).getAllByText(
+        /Your reference number is 912/,
+      ),
+    ).not.toHaveLength(0)
+  })
+
   test("a card saved for another learner does not come back, and is forgotten", async () => {
     // A shared computer: the transcript can hold the first learner's records.
     let view = renderLauncher(asLearner("alice"))
