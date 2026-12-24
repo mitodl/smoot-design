@@ -108,7 +108,7 @@ test("renders the launcher into the host container", () => {
   const { unmount } = mount(container)
 
   expect(
-    within(container).getByRole("button", { name: "Help" }),
+    within(container).getByRole("button", { name: "AskTIM Support" }),
   ).toBeInTheDocument()
   act(() => unmount())
 })
@@ -118,7 +118,9 @@ test("renders the launcher into the host container", () => {
 test("does not trap the launcher in its own stacking context", () => {
   const container = hostContainer()
   const { unmount } = mount(container)
-  const button = within(container).getByRole("button", { name: "Help" })
+  const button = within(container).getByRole("button", {
+    name: "AskTIM Support",
+  })
   const root = button.closest(`.${ISOLATION_CLASS_NAME}`) as HTMLElement
   const hashed = Array.from(root.classList).filter(
     (name) => name !== ISOLATION_CLASS_NAME,

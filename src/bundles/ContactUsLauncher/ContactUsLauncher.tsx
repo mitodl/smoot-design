@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect, useRef } from "react"
 import styled from "@emotion/styled"
 import { keyframes, useTheme } from "@emotion/react"
 import useMediaQuery from "@mui/material/useMediaQuery"
-import { RiChatAiLine } from "@remixicon/react"
+import { RiSparkling2Line } from "@remixicon/react"
 import { ActionButton } from "../../components/Button/ActionButton"
 import { Button } from "../../components/Button/Button"
 import { AiDrawer } from "../AiDrawer/AiDrawer"
@@ -278,9 +278,10 @@ const PopoverCard = styled.div(({ theme }) => ({
   position: "fixed",
   bottom: CARD_INSET,
   right: CARD_INSET,
-  width: "400px",
-  height: "560px",
-  maxHeight: `calc(100vh - 2 * ${CARD_INSET})`,
+  width: "560px",
+  height: "720px",
+  // 72px keeps the card clear of a host's fixed header, such as mit-learn's.
+  maxHeight: `calc(100vh - 2 * ${CARD_INSET} - 72px)`,
   display: "flex",
   flexDirection: "column",
   overflow: "hidden",
@@ -306,7 +307,7 @@ const PopoverCard = styled.div(({ theme }) => ({
   },
 }))
 
-// AiDrawer's slot container is padded for a 900px drawer; 400px needs less.
+// AiDrawer's slot container is padded for a 900px drawer; 560px needs less.
 const CardBody = styled(AiDrawer)({
   "&&": {
     flex: 1,
@@ -333,7 +334,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     () => withUsableCopy(fetchedCopy, composerSend),
     [fetchedCopy, composerSend],
   )
-  const launcherLabel = label ?? copy.launcher_label ?? "Help"
+  const launcherLabel = label ?? copy.launcher_label ?? "AskTIM Support"
   const [open, setOpen] = useState(false)
   const [openedViaKeyboard, setOpenedViaKeyboard] = useState(false)
   const [confirmingClose, setConfirmingClose] = useState(false)
@@ -722,7 +723,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
           variant="primary"
           edge="circular"
           size="large"
-          startIcon={<RiChatAiLine />}
+          startIcon={<RiSparkling2Line />}
           aria-label={launcherLabel}
           onClick={onLauncherClick}
           data-open={open ? "" : undefined}
@@ -740,7 +741,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
           onClick={onLauncherClick}
           data-open={open ? "" : undefined}
         >
-          <RiChatAiLine />
+          <RiSparkling2Line />
         </LauncherIconButton>
       )}
       {open ? (
