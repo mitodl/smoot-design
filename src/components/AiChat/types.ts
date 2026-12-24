@@ -87,7 +87,8 @@ type AiChatContextProps = {
    */
   initialMessages?: Omit<AiChatMessage, "id">[]
   /**
-   * Text the input starts with, as if the user had typed it.
+   * Text the chat input starts with, as if the user had typed it. The entry
+   * screen's prompt does not get it, so don't pass it with the entry screen on.
    */
   initialInput?: string
 

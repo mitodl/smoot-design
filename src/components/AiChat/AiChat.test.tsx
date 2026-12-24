@@ -496,6 +496,48 @@ describe("AiChat", () => {
     ).not.toBeInTheDocument()
   })
 
+  test("reads the metadata on initial assistant messages too", () => {
+    // A host restoring a transcript passes earlier replies back in as initial
+    // messages; a hidden error must stay hidden.
+    setup({
+      initialMessages: [
+        {
+          role: "assistant",
+          content:
+            '<!-- {"error":{"message":"An error occurred, please try again"},"checkpoint_pk":123,"thread_id":"t"} -->',
+        },
+      ],
+    })
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Sorry, an error occurred. Please try again.",
+    )
+  })
+
+  test("offers feedback on a restored reply that carries a checkpoint", () => {
+    setup({
+      initialMessages: [
+        {
+          role: "assistant",
+          content:
+            'Restored reply <!-- {"checkpoint_pk":123,"thread_id":"t"} -->',
+        },
+      ],
+    })
+
+    expect(
+      screen.getByRole("button", { name: "Good response" }),
+    ).toBeInTheDocument()
+  })
+
+  test("offers no feedback on a plain initial greeting", () => {
+    setup()
+
+    expect(
+      screen.queryByRole("button", { name: "Good response" }),
+    ).not.toBeInTheDocument()
+  })
+
   test("offers escalation once, above the input", async () => {
     // In the transcript it scrolls away under a long reply; above the input
     // it stays where the learner is already looking.

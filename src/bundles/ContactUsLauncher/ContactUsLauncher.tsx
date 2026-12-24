@@ -177,13 +177,14 @@ const useWidgetCopy = (apiUrl: string | undefined): WidgetCopy => {
 /**
  * An open card is kept in sessionStorage so it is still open on the next page:
  * the MFEs are separate apps on one host, and moving between them is a full page
- * load. Per tab, so a new tab still starts a new request. Removed when the
- * learner closes the card.
+ * load. Per tab, so a new tab still starts a new request (a tab the browser
+ * duplicates copies it). Removed when the learner closes the card.
  */
 type SavedCard = {
   v: 1
   // Another learner in the same tab must not see this one's transcript, which
-  // can hold their records.
+  // can hold their records. Signed-out learners all look alike, so their
+  // cards are not saved.
   owner: string
   savedAt: number
   messages: { role: "user" | "assistant"; content: string }[]
@@ -469,8 +470,25 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   const owner = String(requester?.user_username ?? requester?.user_email ?? "")
   // Kept whole so each write only has to name the fields it changes.
   const savedCard = useRef<SavedCard | null>(null)
+  // A reply can finish after the host unmounted this launcher. It is still
+  // saved unless something has changed the saved card since: a newer launcher
+  // saved over it, or the learner closed it there.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const saveCard = useCallback(
     (changes: Partial<SavedCard>) => {
+      if (
+        !owner ||
+        (!mounted.current &&
+          readSavedAt(storageKey) !== savedCard.current?.savedAt)
+      ) {
+        return
+      }
       savedCard.current = {
         messages: [],
         ...savedCard.current,
@@ -485,6 +503,9 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
   )
   // Its transcript and draft seed the card it reopens, and only that one.
   const [restoredCard, setRestoredCard] = useState<SavedCard | null>(null)
+  // The last send's reply never reached the saved card. learn-ai may have
+  // applied that turn, so the review on screen may be stale until a reply.
+  const [unanswered, setUnanswered] = useState(false)
   const restoreChecked = useRef(false)
   // After mount rather than in the first render: a server render can't read
   // storage, so the markup it sent is a closed card.
@@ -504,6 +525,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     openingStart.current = saved.openingStart ?? 0
     setSentLabels(saved.sentLabels)
     setRestoredCard(saved)
+    setUnanswered(saved.messages[saved.messages.length - 1]?.role === "user")
     setOpen(true)
   }, [storageKey, owner])
 
@@ -686,6 +708,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       if (event.type === TrackingEventType.Response) {
         filing.current = false
         setSentLabels(pendingLabels.current)
+        setUnanswered(false)
         const reply = String(event.data?.value ?? "")
         filed.current = Boolean(extractCommentsData(reply)?.filed)
         saveCard({
@@ -847,6 +870,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
       forgetSavedCard(storageKey)
       savedCard.current = null
       setRestoredCard(null)
+      setUnanswered(false)
     }
     wasOpen.current = open
   }, [open, storageKey])
@@ -924,6 +948,10 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
             // either, since the inert page behind already keeps Tab in the card.
             trapFocus={false}
             openedViaKeyboard={openedViaKeyboard}
+            // A restored card opens on page load, not on a click, and the
+            // learner may already be typing in the page. Full screen still
+            // takes focus: the page behind it is inert.
+            focusOnOpen={!restoredCard || fullScreen}
             onClose={requestClose}
             onTrackingEvent={onTrackingEvent}
             settings={cardSettings}
@@ -940,10 +968,7 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
               escalating.current = true
             }}
             messageActions={(message) =>
-              // A restored reply is an initial message, which AiChat leaves
-              // unparsed.
-              (message.data ?? extractCommentsData(message.content))
-                ?.awaiting_send
+              !unanswered && message.data?.awaiting_send
                 ? [
                     {
                       id: "send",
