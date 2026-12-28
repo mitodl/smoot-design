@@ -2502,7 +2502,9 @@ describe("after a page load", () => {
     renderLauncher()
 
     expect(screen.queryByRole("dialog")).toBeNull()
-    expect(screen.getByRole("button", { name: "Help" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "AskTIM Support" }),
+    ).toBeInTheDocument()
   })
 
   test("the card still opens and sends when storage refuses writes", async () => {
@@ -2524,6 +2526,8 @@ describe("after a page load", () => {
 
     renderLauncher()
 
-    expect(screen.getByRole("button", { name: "Help" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "AskTIM Support" }),
+    ).toBeInTheDocument()
   })
 })
