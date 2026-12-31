@@ -530,6 +530,20 @@ const ContactUsLauncher: React.FC<ContactUsLauncherProps> = ({
     setOpen(true)
   }, [storageKey, owner])
 
+  // A host can learn that someone else signed in without a page load, and the
+  // open card is still the last learner's. Losing the requester alone doesn't
+  // close it, so a card opened before the learner was known survives sign-in.
+  const cardOwner = useRef(owner)
+  useEffect(() => {
+    if (!owner) {
+      return
+    }
+    if (cardOwner.current && cardOwner.current !== owner) {
+      setOpen(false)
+    }
+    cardOwner.current = owner
+  }, [owner])
+
   // Opening hides the launcher and moves focus to the card's heading, whose
   // outline AiDrawer suppresses unless openedViaKeyboard is set, so a keyboard
   // open needs the ring back (WCAG 2.4.7). Enter and Space fire a click with

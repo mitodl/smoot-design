@@ -2459,6 +2459,64 @@ describe("after a page load", () => {
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
+  test("a card open when another learner signs in closes, and is forgotten", async () => {
+    // learn-frontend rechecks the user on window focus, so this can happen with
+    // no page load.
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("where is my certificate")
+    await screen.findAllByText(REPLY)
+    view.rerender(<ContactUsLauncher {...asLearner("learner2")} />)
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    loadNextPage(view, asLearner("learner2"))
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  test("a card open through a sign-out closes when another learner signs in", async () => {
+    const view = renderLauncher()
+
+    await openCard()
+    view.rerender(<ContactUsLauncher settings={SETTINGS} />)
+    view.rerender(<ContactUsLauncher {...asLearner("learner2")} />)
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  test("the next learner's first message starts a new thread", async () => {
+    const mockFetch = jest.spyOn(window, "fetch")
+    const view = renderLauncher()
+
+    await openCard()
+    await sendMessage("where is my certificate")
+    await screen.findAllByText(REPLY)
+    view.rerender(<ContactUsLauncher {...asLearner("learner2")} />)
+    await openCard()
+    await sendMessage("my video will not play")
+
+    expect(lastBody(mockFetch)).toMatchObject({
+      message: "my video will not play",
+      clear_history: true,
+      user_username: "learner2",
+    })
+  })
+
+  test("a card opened before the learner was known stays open once they are", async () => {
+    // learn-frontend shows the launcher as signed out when its user request
+    // fails, and that request can succeed later.
+    const view = renderLauncher({ settings: SETTINGS })
+
+    await openCard()
+    await sendMessage("my video will not play")
+    await screen.findAllByText(REPLY)
+    view.rerender(<ContactUsLauncher {...asLearner("learner1")} />)
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+  })
+
   test("a card last saved over 30 minutes ago does not come back", async () => {
     const view = renderLauncher()
 
