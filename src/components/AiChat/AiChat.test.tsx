@@ -151,6 +151,17 @@ describe("AiChat", () => {
     ).toBeInTheDocument()
   })
 
+  test("starts the input with initialInput, and sends it like typed text", async () => {
+    setup({ initialInput: "my video stops at 3:41" })
+
+    const input = screen.getByRole("textbox", { name: "Type a message..." })
+    expect(input).toHaveValue("my video stops at 3:41")
+    await user.click(screen.getByRole("button", { name: "Send" }))
+
+    const messages = await whenCount(getMessages, 3)
+    expect(messages[1]).toHaveTextContent("my video stops at 3:41")
+  })
+
   test("Clicking conversation starters and sending chats", async () => {
     const { initialMessages, conversationStarters, onSubmit } = setup()
 
@@ -482,6 +493,48 @@ describe("AiChat", () => {
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Bad response" }),
+    ).not.toBeInTheDocument()
+  })
+
+  test("reads the metadata on initial assistant messages too", () => {
+    // A host restoring a transcript passes earlier replies back in as initial
+    // messages; a hidden error must stay hidden.
+    setup({
+      initialMessages: [
+        {
+          role: "assistant",
+          content:
+            '<!-- {"error":{"message":"An error occurred, please try again"},"checkpoint_pk":123,"thread_id":"t"} -->',
+        },
+      ],
+    })
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Sorry, an error occurred. Please try again.",
+    )
+  })
+
+  test("offers feedback on a restored reply that carries a checkpoint", () => {
+    setup({
+      initialMessages: [
+        {
+          role: "assistant",
+          content:
+            'Restored reply <!-- {"checkpoint_pk":123,"thread_id":"t"} -->',
+        },
+      ],
+    })
+
+    expect(
+      screen.getByRole("button", { name: "Good response" }),
+    ).toBeInTheDocument()
+  })
+
+  test("offers no feedback on a plain initial greeting", () => {
+    setup()
+
+    expect(
+      screen.queryByRole("button", { name: "Good response" }),
     ).not.toBeInTheDocument()
   })
 

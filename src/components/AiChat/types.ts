@@ -86,6 +86,11 @@ type AiChatContextProps = {
    * Initial messages to display on the chat. If not provided, the entry screen title will be used as the initial message.
    */
   initialMessages?: Omit<AiChatMessage, "id">[]
+  /**
+   * Text the chat input starts with, as if the user had typed it. The entry
+   * screen's prompt does not get it, so don't pass it with the entry screen on.
+   */
+  initialInput?: string
 
   children?: React.ReactNode
 

@@ -65,6 +65,7 @@ const AiChatContext = createContext<AiChatContextResult | null>(null)
  */
 const AiChatProvider: React.FC<AiChatContextProps> = ({
   initialMessages: _initialMessages,
+  initialInput,
   requestOpts,
   chatId,
   parseContent,
@@ -105,14 +106,20 @@ const AiChatProvider: React.FC<AiChatContextProps> = ({
     },
     onError: (error) => requestOpts.onError?.(error),
     initialMessages,
+    initialInput,
     id: chatId,
   })
 
   const messages = useMemo(() => {
     const initial = initialMessages?.map((m) => m.id)
     return unparsed.map(({ data, ...m }): AiChatMessage => {
-      if (m.role === "assistant" && !initial?.includes(m.id)) {
-        const content = parseContent ? parseContent(m.content) : m.content
+      if (m.role === "assistant") {
+        // Initial messages can be a restored transcript, so they keep their
+        // metadata; parseContent is only for what the API sends.
+        const content =
+          parseContent && !initial?.includes(m.id)
+            ? parseContent(m.content)
+            : m.content
         const data = extractCommentsData(content)
         return {
           ...m,
